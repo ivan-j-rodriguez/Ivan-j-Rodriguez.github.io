@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Band Remote</title>
+    <style>
+      :root{
+        --bg:#08080d;
+        --panel:#12121c;
+        --panel2:#1a1a2a;
+        --btn:#1e1e30;
+        --btn-hover:#2a2a44;
+        --btn-active:#34345a;
+        --text:#f4f4f8;
+        --muted:#9a9ab0;
+        --accent:#4da3ff;
+        --focus:#ffd60a;
+        --red:#e50914;
+        --green:#2ecc71;
+        --amber:#f5a623;
+        --radius:16px;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0;background:#000;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+      body{padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+      button,[role="button"],select,input{font:inherit}
+      button{min-height:48px}
+      .app{
+        width:min(600px,100vw);
+        height:min(600px,100dvh);
+        max-height:100dvh;
+        margin:0 auto;
+        background:var(--bg);
+        display:flex;flex-direction:column;
+        padding:12px;gap:10px;
+        overflow:hidden;
+      }
+      @media (min-width:640px) and (min-height:640px){
+        body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#000}
+        .app{border:1px solid #222236;border-radius:20px;height:600px}
+      }
+      @media (max-width:599px),(max-height:599px){
+        .app{height:100dvh;width:100vw}
+      }
+
+      /* Header / status */
+      .topbar{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+      .status-card{
+        flex:1 1 auto;min-width:0;background:var(--panel);border:1px solid #23233a;border-radius:14px;
+        padding:9px 12px;display:flex;align-items:center;gap:10px;min-height:54px;overflow:hidden;
+      }
+      @media (max-width:480px){
+        .status-card{padding:8px 10px;gap:8px}
+        .meta{display:none}
+        .icon-btn{width:48px;height:48px;flex-basis:48px}
+        .status-title{font-size:14px}
+      }
+      .dot{width:12px;height:12px;border-radius:999px;background:#666;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+      .dot.on{background:var(--green)} .dot.off{background:#666} .dot.err{background:#ff3b30} .dot.warn{background:var(--amber)}
+      .status-main{flex:1;min-width:0}
+      .status-title{font-weight:700;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .status-sub{font-size:12.5px;color:var(--muted);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .meta{text-align:right;font-size:12px;color:var(--muted);line-height:1.3;white-space:nowrap}
+      .meta b{color:var(--text);font-size:14px}
+      .icon-btn{
+        width:54px;height:54px;border-radius:14px;border:1px solid #23233a;background:var(--panel);
+        color:var(--text);font-size:20px;cursor:pointer;display:grid;place-items:center;flex:0 0 auto;
+      }
+
+      /* Banners */
+      .banner{border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4;display:none}
+      .banner.show{display:block}
+      .banner.warn{background:#2a1f05;border:1px solid #6b4e00;color:#ffe9a8}
+      .banner.err{background:#2a0a0a;border:1px solid #6b1a1a;color:#ffb3b3}
+      .banner.info{background:#0a1e33;border:1px solid #1c4a73;color:#bfe1ff}
+      .banner button{margin-top:8px}
+
+      /* TV picker */
+      .picker{display:none;gap:8px;align-items:center}
+      .picker.show{display:flex}
+      .picker label{font-size:13px;color:var(--muted);font-weight:600}
+      .picker select{
+        flex:1;background:var(--panel2);color:var(--text);border:1px solid #2e2e4a;border-radius:10px;
+        padding:10px 12px;min-height:44px;font-size:15px;
+      }
+
+      /* Remote grid */
+      .remote{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+      .row4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}
+      .mid{display:grid;grid-template-columns:84px 1fr 84px;gap:10px;flex:1;min-height:0}
+      .stack{display:flex;flex-direction:column;gap:8px}
+      .stack .label{text-align:center;font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;padding:2px 0}
+      .stack button{flex:1}
+      .dpad{
+        display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:8px;
+        background:var(--panel);border:1px solid #23233a;border-radius:20px;padding:10px;
+      }
+      .dpad .empty{background:transparent;border:none;pointer-events:none}
+      .apps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+      .bottomrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+      .rbtn{
+        background:var(--btn);color:var(--text);border:1px solid #2e2e4a;border-radius:14px;
+        cursor:pointer;font-weight:700;font-size:16px;line-height:1.1;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+        padding:8px 6px;text-align:center;user-select:none;-webkit-tap-highlight-color:transparent;
+      }
+      .rbtn small{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+      .rbtn:hover{background:var(--btn-hover)}
+      .rbtn:active,.rbtn.pressed{background:var(--btn-active);transform:scale(.97)}
+      .rbtn:focus{outline:3px solid var(--focus);outline-offset:2px;background:var(--btn-hover)}
+      .rbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+      .rbtn:disabled{opacity:.38;cursor:not-allowed}
+      .rbtn.power{background:#3a0d12;border-color:#6b1a22;color:#fff}
+      .rbtn.power:focus{background:#57141c}
+      .rbtn.ok{background:#fff;color:#000;border-color:#fff;font-size:18px}
+      .rbtn.ok:focus{background:#ffe95c}
+      .rbtn.netflix{background:#141414;border-color:#333;color:#ff2a33;letter-spacing:.04em}
+      .rbtn.youtube{background:#1a1a1a;border-color:#333;color:#fff}
+      .rbtn.youtube span{color:#ff0000}
+      .rbtn.disney{background:#0c1a3a;border-color:#1e3a6e;color:#7ec8ff}
+      .rbtn.wide{font-size:15px}
+
+      .feedback{min-height:20px;font-size:13px;color:var(--muted);text-align:center}
+      .feedback.err{color:#ff8a8a} .feedback.ok{color:#8affc1}
+
+      /* Views */
+      .view{display:none;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:auto}
+      .view.active{display:flex}
+      #view-remote.active{display:flex}
+      .card{background:var(--panel);border:1px solid #23233a;border-radius:16px;padding:16px}
+      .card h2{margin:0 0 6px;font-size:20px}
+      .card p{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.5}
+      .field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+      .field input{
+        width:100%;background:#0a0a14;color:var(--text);border:1px solid #2e2e4a;border-radius:12px;
+        padding:14px;font-size:16px;min-height:52px;
+      }
+      .field input:focus{outline:3px solid var(--focus);outline-offset:1px}
+      .hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.4;word-break:break-all}
+      .btn{
+        border-radius:12px;border:1px solid #2e2e4a;background:var(--btn);color:var(--text);
+        padding:12px 16px;font-weight:700;cursor:pointer;min-height:48px;font-size:15px;
+      }
+      .btn:focus{outline:3px solid var(--focus);outline-offset:2px}
+      .btn.primary{background:var(--accent);border-color:var(--accent);color:#00152e}
+      .btn.danger{background:transparent;border-color:#6b1a1a;color:#ff9a9a}
+      .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+      .btnrow .btn{flex:1}
+      .pin-input{letter-spacing:.35em;text-align:center;font-size:28px !important;font-weight:800;text-transform:uppercase}
+    </style>
+  </head>
+  <body>
+    <main class="app" aria-label="Band Remote">
+      <!-- Header -->
+      <div class="topbar">
+        <div class="status-card" role="status" aria-live="polite">
+          <div id="statusDot" class="dot warn" aria-hidden="true"></div>
+          <div class="status-main">
+            <div id="statusTitle" class="status-title">Not connected — set bridge URL</div>
+            <div id="statusSub" class="status-sub">Open Settings to enter your bridge address</div>
+          </div>
+          <div class="meta">
+            <div>Power <b id="powerVal">—</b></div>
+            <div>Vol <b id="volVal">—</b></div>
+          </div>
+        </div>
+        <button id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings">⚙</button>
+      </div>
+
+      <!-- REMOTE VIEW -->
+      <section id="view-remote" class="view active" aria-label="Remote">
+        <div id="banner" class="banner warn" role="alert"></div>
+
+        <div id="tvPicker" class="picker">
+          <label for="tvSelect">TV</label>
+          <select id="tvSelect" aria-label="Choose TV"></select>
+        </div>
+
+        <!-- Pairing panel -->
+        <div id="pairPanel" class="card" style="display:none">
+          <h2>Pair this TV</h2>
+          <p id="pairText">This TV isn’t paired yet. Start pairing and a code will appear on the TV screen.</p>
+          <div id="pairStartRow" class="btnrow">
+            <button id="pairStartBtn" class="btn primary">Start pairing</button>
+          </div>
+          <div id="pairPinRow" style="display:none">
+            <div class="field">
+              <label for="pinInput">Code shown on TV</label>
+              <input id="pinInput" class="pin-input" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="A1B2C3" aria-describedby="pinHint" />
+              <div id="pinHint" class="hint">Letters and numbers — type the code exactly as shown on the TV.</div>
+            </div>
+            <div class="btnrow" style="margin-top:10px">
+              <button id="pairSubmitBtn" class="btn primary">Pair</button>
+              <button id="pairCancelBtn" class="btn">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="remote" id="remoteGrid">
+          <div class="row4">
+            <button class="rbtn power" data-command="power">⏻<small>Power</small></button>
+            <button class="rbtn" data-command="input">⇄<small>Input</small></button>
+            <button class="rbtn" data-command="home">⌂<small>Home</small></button>
+            <button class="rbtn" data-command="back">↩<small>Back</small></button>
+          </div>
+
+          <div class="mid">
+            <div class="stack" aria-label="Volume">
+              <div class="label">VOLUME</div>
+              <button class="rbtn" data-command="volume_up">＋<small>Vol +</small></button>
+              <button class="rbtn" data-command="volume_down">－<small>Vol −</small></button>
+              <button class="rbtn" data-command="mute">🔇<small>Mute</small></button>
+            </div>
+
+            <div class="dpad" aria-label="Navigation pad">
+              <span class="empty"></span>
+              <button class="rbtn" data-command="up" aria-label="Up">▲</button>
+              <span class="empty"></span>
+              <button class="rbtn" data-command="left" aria-label="Left">◀</button>
+              <button class="rbtn ok" data-command="enter" aria-label="OK">OK</button>
+              <button class="rbtn" data-command="right" aria-label="Right">▶</button>
+              <span class="empty"></span>
+              <button class="rbtn" data-command="down" aria-label="Down">▼</button>
+              <span class="empty"></span>
+            </div>
+
+            <div class="stack" aria-label="Channel">
+              <div class="label">CHANNEL</div>
+              <button class="rbtn" data-command="channel_up">＋<small>Ch +</small></button>
+              <button class="rbtn" data-command="channel_down">－<small>Ch −</small></button>
+              <button class="rbtn" data-command="play_pause">⏯<small>Play / Pause</small></button>
+            </div>
+          </div>
+
+          <div class="apps" aria-label="Apps">
+            <button class="rbtn netflix" data-launch="netflix">NETFLIX</button>
+            <button class="rbtn youtube" data-launch="youtube"><span>▶</span> YouTube</button>
+            <button class="rbtn disney" data-launch="disney">Disney+</button>
+          </div>
+
+          <div class="bottomrow">
+            <button id="refreshBtn" class="rbtn wide">↻ Refresh status</button>
+            <button id="pairOpenBtn" class="rbtn wide">Pair TV</button>
+          </div>
+        </div>
+
+        <div id="feedback" class="feedback" aria-live="polite"></div>
+        <p style="margin:0;text-align:center;font-size:12px;color:var(--muted)">Swipe to move focus • Pinch / Enter to press</p>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="view" aria-label="Settings">
+        <div class="card">
+          <h2>Bridge settings</h2>
+          <p>Enter the HTTPS address of the bridge running on your Mac. It’s saved on this device only, so you enter it once.</p>
+          <div class="field">
+            <label for="bridgeInput">Bridge URL</label>
+            <input id="bridgeInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-bridge.example.com" />
+            <div class="hint">Example: a Cloudflare Tunnel address like https://something.trycloudflare.com — no trailing slash needed.</div>
+          </div>
+          <div class="btnrow" style="margin-top:14px">
+            <button id="saveBridgeBtn" class="btn primary">Save</button>
+            <button id="testBridgeBtn" class="btn">Test connection</button>
+          </div>
+          <div class="btnrow" style="margin-top:8px">
+            <button id="clearBridgeBtn" class="btn danger">Clear bridge URL</button>
+            <button id="backBtn" class="btn">← Back to remote</button>
+          </div>
+          <div id="settingsFeedback" class="feedback" style="text-align:left;margin-top:10px" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+          <h2>How it connects</h2>
+          <p style="margin-bottom:0">Neural Band → glasses → bridge on your Mac → TV over Wi-Fi. If the bridge is off or your Mac is asleep, this remote will show “Bridge unreachable.”</p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function(){
+        "use strict";
+        var LS_KEY = "bandremote.bridge_url";
+        var LS_TV = "bandremote.tv_id";
+
+        var els = {
+          dot: document.getElementById('statusDot'),
+          title: document.getElementById('statusTitle'),
+          sub: document.getElementById('statusSub'),
+          powerVal: document.getElementById('powerVal'),
+          volVal: document.getElementById('volVal'),
+          banner: document.getElementById('banner'),
+          feedback: document.getElementById('feedback'),
+          tvPicker: document.getElementById('tvPicker'),
+          tvSelect: document.getElementById('tvSelect'),
+          pairPanel: document.getElementById('pairPanel'),
+          pairText: document.getElementById('pairText'),
+          pairStartRow: document.getElementById('pairStartRow'),
+          pairPinRow: document.getElementById('pairPinRow'),
+          pinInput: document.getElementById('pinInput'),
+          bridgeInput: document.getElementById('bridgeInput'),
+          settingsFeedback: document.getElementById('settingsFeedback'),
+          viewRemote: document.getElementById('view-remote'),
+          viewSettings: document.getElementById('view-settings')
+        };
+
+        var state = {
+          bridgeUrl: normalizeUrl(localStorage.getItem(LS_KEY) || ""),
+          tvId: localStorage.getItem(LS_TV) || "living-room",
+          tvs: [],
+          tvState: null,
+          reachable: null, // null unknown, true, false
+          pollTimer: null,
+          busy: false
+        };
+
+        function normalizeUrl(u){
+          if(!u) return "";
+          u = String(u).trim();
+          if(!u) return "";
+          if(!/^https?:\/\//i.test(u)) u = "https://" + u;
+          return u.replace(/\/+$/,"");
+        }
+        function getBridge(){ return state.bridgeUrl; }
+        function setBridge(u){
+          state.bridgeUrl = normalizeUrl(u);
+          if(state.bridgeUrl) localStorage.setItem(LS_KEY, state.bridgeUrl);
+          else localStorage.removeItem(LS_KEY);
+          els.bridgeInput.value = state.bridgeUrl;
+          restartPolling();
+        }
+
+        function showView(name){
+          els.viewRemote.classList.toggle('active', name==='remote');
+          els.viewSettings.classList.toggle('active', name==='settings');
+          if(name==='settings'){ els.bridgeInput.focus(); els.bridgeInput.select && els.bridgeInput.select(); }
+          else { focusFirstRemote(); }
+        }
+
+        function setFeedback(msg, kind){
+          els.feedback.textContent = msg || "";
+          els.feedback.className = "feedback" + (kind ? " "+kind : "");
+          if(msg){ setTimeout(function(){ if(els.feedback.textContent===msg) els.feedback.textContent=""; }, 3500); }
+        }
+        function setSettingsFeedback(msg, kind){
+          els.settingsFeedback.textContent = msg || "";
+          els.settingsFeedback.className = "feedback" + (kind ? " "+kind : "");
+        }
+
+        function currentTv(){
+          for(var i=0;i<state.tvs.length;i++) if(state.tvs[i].id===state.tvId) return state.tvs[i];
+          return null;
+        }
+
+        function renderStatus(){
+          var tv = currentTv();
+          var tvName = tv ? tv.name : (state.tvId==="living-room" ? "Living Room" : state.tvId);
+          // Power / volume
+          if(state.tvState){
+            els.powerVal.textContent = state.tvState.power ? state.tvState.power.toUpperCase() : "—";
+            els.volVal.textContent = (state.tvState.volume===null || state.tvState.volume===undefined) ? "—" : String(state.tvState.volume);
+          } else {
+            els.powerVal.textContent = "—"; els.volVal.textContent = "—";
+          }
+
+          els.banner.className = "banner"; els.banner.style.display="none"; els.banner.innerHTML="";
+
+          if(!getBridge()){
+            els.dot.className = "dot warn";
+            els.title.textContent = "Not connected — set bridge URL";
+            els.sub.textContent = "Open Settings to enter your bridge address";
+            els.banner.className = "banner warn show"; els.banner.style.display="block";
+            els.banner.innerHTML = "No bridge set yet. Tap <b>Settings ⚙</b> (top right) and enter your bridge URL once — it will be remembered here.";
+            setRemoteEnabled(false);
+            return;
+          }
+          if(state.reachable===false){
+            els.dot.className = "dot err";
+            els.title.textContent = "Bridge unreachable";
+            els.sub.textContent = getBridge();
+            els.banner.className = "banner err show"; els.banner.style.display="block";
+            els.banner.innerHTML = "Can’t reach the bridge. Check that your Mac is awake, the bridge is running, and the tunnel address is still correct in Settings.";
+            setRemoteEnabled(false);
+            return;
+          }
+          if(state.reachable===true){
+            var connected = state.tvState ? !!state.tvState.connected : (tv ? !!tv.reachable : true);
+            var paired = tv ? !!tv.paired : true;
+            els.dot.className = "dot " + (connected ? "on" : "off");
+            els.title.textContent = tvName + (connected ? " · Connected" : " · Disconnected");
+            var subParts = [];
+            if(tv && tv.driver) subParts.push(tv.driver);
+            if(!paired) subParts.push("Not paired — pairing needed");
+            else if(state.tvState && state.tvState.current_app) subParts.push("Now: " + state.tvState.current_app);
+            else subParts.push(getBridge());
+            els.sub.textContent = subParts.join(" · ");
+            setRemoteEnabled(paired);
+            // Pair panel visibility
+            if(tv && !paired){ showPairPanel(false); }
+            else { els.pairPanel.style.display="none"; }
+            return;
+          }
+          // unknown / loading
+          els.dot.className = "dot warn";
+          els.title.textContent = "Connecting…";
+          els.sub.textContent = getBridge();
+          setRemoteEnabled(false);
+        }
+
+        function setRemoteEnabled(enabled){
+          var btns = document.querySelectorAll('#remoteGrid .rbtn');
+          for(var i=0;i<btns.length;i++){ btns[i].disabled = !enabled; }
+          document.getElementById('refreshBtn').disabled = !getBridge();
+          document.getElementById('pairOpenBtn').disabled = !getBridge();
+        }
+
+        function apiFetch(path, options){
+          var url = getBridge() + path;
+          var ctrl = (typeof AbortController!=="undefined") ? new AbortController() : null;
+          var opts = options || {};
+          if(ctrl){ opts.signal = ctrl.signal; setTimeout(function(){ try{ctrl.abort()}catch(e){} }, 6000); }
+          opts.headers = opts.headers || {};
+          if(opts.body && !opts.headers['Content-Type']) opts.headers['Content-Type'] = 'application/json';
+          return fetch(url, opts).then(function(r){
+            return r.text().then(function(t){
+              var j=null; try{ j = t ? JSON.parse(t) : null; }catch(e){}
+              if(!r.ok) throw new Error((j && j.error) || ("HTTP " + r.status));
+              return j;
+            });
+          });
+        }
+
+        function refreshAll(){
+          if(!getBridge()){ state.reachable=null; renderStatus(); return Promise.resolve(); }
+          // health first
+          return apiFetch('/api/health', {method:'GET'})
+            .then(function(h){
+              if(!h || !h.ok) throw new Error("Bridge health check failed");
+              state.reachable = true;
+              return apiFetch('/api/tvs', {method:'GET'});
+            })
+            .then(function(data){
+              if(data && data.tvs){ state.tvs = data.tvs; renderPicker(); }
+              // ensure tvId exists
+              if(state.tvs.length && !currentTv()){
+                state.tvId = state.tvs[0].id;
+              }
+              return refreshState();
+            })
+            .catch(function(err){
+              state.reachable = false;
+              renderStatus();
+              // don't spam feedback on poll; only on manual refresh handled by caller
+              throw err;
+            });
+        }
+
+        function refreshState(){
+          if(!getBridge()) return Promise.resolve();
+          return apiFetch('/api/state?tv_id=' + encodeURIComponent(state.tvId), {method:'GET'})
+            .then(function(s){
+              if(s && s.ok){ state.tvState = s; state.reachable = true; }
+              renderStatus();
+              return s;
+            })
+            .catch(function(e){
+              // state failure alone doesn't always mean bridge dead, but treat as unreachable if health also fails on next poll
+              renderStatus();
+            });
+        }
+
+        function renderPicker(){
+          if(state.tvs.length > 1){
+            els.tvPicker.classList.add('show');
+            var cur = els.tvSelect.value;
+            els.tvSelect.innerHTML = "";
+            state.tvs.forEach(function(tv){
+              var o=document.createElement('option'); o.value=tv.id; o.textContent=tv.name + (tv.paired ? "" : " (not paired)");
+              els.tvSelect.appendChild(o);
+            });
+            els.tvSelect.value = state.tvId;
+          } else {
+            els.tvPicker.classList.remove('show');
+          }
+          renderStatus();
+        }
+
+        function sendCommand(command, app){
+          if(!getBridge()){ setFeedback("Set bridge URL in Settings first","err"); showView('settings'); return; }
+          var body = {tv_id: state.tvId, command: command};
+          if(app) body.app = app;
+          setFeedback("Sending…");
+          apiFetch('/api/command', {method:'POST', body: JSON.stringify(body)})
+            .then(function(res){
+              if(res && res.ok===false) throw new Error(res.error || "Command failed");
+              var label = app ? ("Launching " + app) : command.replace(/_/g," ");
+              setFeedback("Sent: " + label, "ok");
+              // optimistic volume update
+              if(state.tvState && typeof state.tvState.volume==="number"){
+                if(command==="volume_up") state.tvState.volume = Math.min(100, state.tvState.volume+1);
+                if(command==="volume_down") state.tvState.volume = Math.max(0, state.tvState.volume-1);
+                renderStatus();
+              }
+              setTimeout(refreshState, 600);
+            })
+            .catch(function(err){
+              state.reachable = false; renderStatus();
+              setFeedback("Bridge unreachable — " + (err.message || "command failed"), "err");
+            });
+        }
+
+        /* Pairing */
+        function showPairPanel(pinMode){
+          els.pairPanel.style.display="block";
+          els.pairStartRow.style.display = pinMode ? "none" : "flex";
+          els.pairPinRow.style.display = pinMode ? "block" : "none";
+          if(pinMode){ els.pairText.textContent = "Enter the code shown on your TV screen — it can include letters and numbers — then tap Pair."; setTimeout(function(){ els.pinInput.focus(); },50); }
+          else { els.pairText.textContent = "This TV isn’t paired yet. Start pairing and a code will appear on the TV screen."; }
+        }
+        function startPairing(){
+          if(!getBridge()){ showView('settings'); return; }
+          setFeedback("Starting pairing — look at your TV…");
+          apiFetch('/api/pair', {method:'POST', body: JSON.stringify({tv_id: state.tvId})})
+            .then(function(res){
+              if(res && res.ok===false) throw new Error(res.error || "Pairing failed");
+              if(res && res.needs_pin){ showPairPanel(true); setFeedback("Enter the code from your TV","ok"); }
+              else { setFeedback("Pairing started — check your TV","ok"); showPairPanel(true); }
+            })
+            .catch(function(err){ setFeedback("Pairing failed: " + err.message, "err"); });
+        }
+        function submitPin(){
+          var pin = els.pinInput.value.trim().toUpperCase().replace(/[\s-]/g,"");
+          els.pinInput.value = pin;
+          if(!pin){ setFeedback("Enter the code from your TV","err"); els.pinInput.focus(); return; }
+          apiFetch('/api/pair', {method:'POST', body: JSON.stringify({tv_id: state.tvId, pin: pin})})
+            .then(function(res){
+              if(res && res.ok===false) throw new Error(res.error || "Pairing failed");
+              setFeedback("Paired ✓","ok");
+              els.pinInput.value="";
+              els.pairPanel.style.display="none";
+              refreshAll().catch(function(){});
+            })
+            .catch(function(err){ setFeedback("Pairing failed: " + err.message, "err"); });
+        }
+
+        /* Polling */
+        function restartPolling(){
+          if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer=null; }
+          if(getBridge()){
+            state.pollTimer = setInterval(function(){
+              // light poll: state only, full refresh every cycle is also fine at 10s
+              refreshState();
+              // refresh tv list occasionally via health check every poll is cheap enough
+              // keep it simple: full refresh every 3rd poll handled by refreshState fallback
+            }, 10000);
+          }
+        }
+
+        /* Focus navigation — arrow keys move focus spatially (Neural Band swipes) */
+        function focusables(){
+          var list = [];
+          var nodes = document.querySelectorAll('#view-remote.active button:not(:disabled), #view-remote.active select, #view-settings.active button, #view-settings.active input, .topbar button');
+          // Simpler: query visible enabled controls in active view + topbar
+          var scope = els.viewSettings.classList.contains('active') ? document : document;
+          var all = scope.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled)');
+          for(var i=0;i<all.length;i++){
+            var el=all[i];
+            if(el.offsetParent===null && el!==document.activeElement) continue;
+            // only elements inside visible view or topbar
+            if(el.closest('#view-remote') && !els.viewRemote.classList.contains('active')) continue;
+            if(el.closest('#view-settings') && !els.viewSettings.classList.contains('active')) continue;
+            list.push(el);
+          }
+          return list;
+        }
+        function moveFocus(dir){
+          var cur = document.activeElement;
+          var items = focusables();
+          if(!items.length) return;
+          if(!cur || items.indexOf(cur)===-1){ items[0].focus(); return; }
+          var r = cur.getBoundingClientRect();
+          var cx = r.left + r.width/2, cy = r.top + r.height/2;
+          var best=null, bestScore=Infinity;
+          items.forEach(function(el){
+            if(el===cur) return;
+            var b=el.getBoundingClientRect();
+            var x=b.left+b.width/2, y=b.top+b.height/2;
+            var dx=x-cx, dy=y-cy;
+            var primary, cross;
+            if(dir==='right'){ if(dx<=4) return; primary=dx; cross=Math.abs(dy); }
+            else if(dir==='left'){ if(dx>=-4) return; primary=-dx; cross=Math.abs(dy); }
+            else if(dir==='down'){ if(dy<=4) return; primary=dy; cross=Math.abs(dx); }
+            else { if(dy>=-4) return; primary=-dy; cross=Math.abs(dx); }
+            var score = primary + cross*2.2;
+            if(score<bestScore){ bestScore=score; best=el; }
+          });
+          if(best) best.focus();
+        }
+        function focusFirstRemote(){
+          var first = document.querySelector('#remoteGrid .rbtn.power') || document.querySelector('#remoteGrid .rbtn');
+          if(first && !first.disabled) first.focus();
+          else document.getElementById('settingsBtn').focus();
+        }
+
+        document.addEventListener('keydown', function(e){
+          var dirMap = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right'};
+          if(dirMap[e.key]){
+            // don't hijack arrows inside text inputs except bridge/pin where up/down still ok to move out
+            var tag = (document.activeElement && document.activeElement.tagName) || "";
+            if(tag==='SELECT') return; // let select work naturally
+            if(tag==='INPUT' && (e.key==='ArrowLeft' || e.key==='ArrowRight')) return;
+            e.preventDefault();
+            moveFocus(dirMap[e.key]);
+          }
+        });
+
+        /* Wire up controls */
+        document.querySelectorAll('[data-command]').forEach(function(btn){
+          btn.addEventListener('click', function(){
+            btn.classList.add('pressed'); setTimeout(function(){btn.classList.remove('pressed')},150);
+            sendCommand(btn.getAttribute('data-command'));
+          });
+        });
+        document.querySelectorAll('[data-launch]').forEach(function(btn){
+          btn.addEventListener('click', function(){
+            btn.classList.add('pressed'); setTimeout(function(){btn.classList.remove('pressed')},150);
+            sendCommand('launch_app', btn.getAttribute('data-launch'));
+          });
+        });
+        document.getElementById('settingsBtn').addEventListener('click', function(){ showView('settings'); });
+        document.getElementById('backBtn').addEventListener('click', function(){ showView('remote'); });
+        document.getElementById('refreshBtn').addEventListener('click', function(){
+          setFeedback("Refreshing…");
+          refreshAll().then(function(){ setFeedback("Status updated","ok"); }).catch(function(){ setFeedback("Bridge unreachable","err"); });
+        });
+        document.getElementById('pairOpenBtn').addEventListener('click', function(){ showPairPanel(false); els.pairPanel.scrollIntoView({block:'nearest'}); document.getElementById('pairStartBtn').focus(); });
+        document.getElementById('pairStartBtn').addEventListener('click', startPairing);
+        document.getElementById('pairSubmitBtn').addEventListener('click', submitPin);
+        document.getElementById('pairCancelBtn').addEventListener('click', function(){ els.pairPinRow.style.display="none"; els.pairStartRow.style.display="flex"; });
+        els.pinInput.addEventListener('input', function(){
+          var v = els.pinInput.value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+          if(v !== els.pinInput.value) els.pinInput.value = v;
+        });
+        els.pinInput.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); submitPin(); } });
+        els.tvSelect.addEventListener('change', function(){
+          state.tvId = els.tvSelect.value;
+          localStorage.setItem(LS_TV, state.tvId);
+          state.tvState=null; renderStatus(); refreshState();
+        });
+
+        document.getElementById('saveBridgeBtn').addEventListener('click', function(){
+          var v = normalizeUrl(els.bridgeInput.value);
+          if(!v){ setSettingsFeedback("Enter a bridge URL first.","err"); return; }
+          setBridge(v);
+          setSettingsFeedback("Saved: " + v, "ok");
+          refreshAll().then(function(){ setSettingsFeedback("Saved and connected ✓ — " + v, "ok"); }).catch(function(){ setSettingsFeedback("Saved, but bridge unreachable right now. Check the bridge is running.", "err"); });
+        });
+        document.getElementById('testBridgeBtn').addEventListener('click', function(){
+          var v = normalizeUrl(els.bridgeInput.value);
+          if(!v){ setSettingsFeedback("Enter a bridge URL first.","err"); return; }
+          var prev = state.bridgeUrl; state.bridgeUrl = v;
+          setSettingsFeedback("Testing " + v + " …");
+          apiFetch('/api/health',{method:'GET'}).then(function(h){
+            state.bridgeUrl = prev;
+            if(h && h.ok) setSettingsFeedback("Bridge reachable ✓","ok"); else setSettingsFeedback("Bridge answered but health check failed.","err");
+          }).catch(function(err){ state.bridgeUrl = prev; setSettingsFeedback("Bridge unreachable: " + err.message,"err"); });
+        });
+        document.getElementById('clearBridgeBtn').addEventListener('click', function(){
+          setBridge(""); els.bridgeInput.value=""; state.tvs=[]; state.tvState=null; state.reachable=null;
+          setSettingsFeedback("Bridge URL cleared.","ok"); renderStatus();
+        });
+        els.bridgeInput.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('saveBridgeBtn').click(); } });
+
+        /* Init */
+        els.bridgeInput.value = state.bridgeUrl;
+        renderStatus();
+        if(getBridge()){
+          refreshAll().catch(function(){});
+          restartPolling();
+        }
+        // initial focus for band navigation
+        setTimeout(focusFirstRemote, 100);
+        document.addEventListener('visibilitychange', function(){
+          if(!document.hidden && getBridge()) refreshState();
+        });
+      })();
+    </script>
+  </body>
+</html>
