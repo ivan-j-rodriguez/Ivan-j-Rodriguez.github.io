@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "Z3XLD9BCV5.com.ivanrodriguez.ChessCoach",
+        "paths": ["/prod/*"]
+      }
+    ]
+  }
+}
