@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Piano Falls</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 600px; height: 600px; overflow: hidden; background: #000;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  #app { position: relative; width: 600px; height: 600px; background: #000; color: #fff; }
+  #game { position: absolute; left: 0; top: 0; width: 600px; height: 600px; display: block; }
+  #header { position: absolute; left: 0; top: 0; width: 600px; height: 54px;
+    display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+    background: rgba(8, 8, 18, 0.94); border-bottom: 1px solid #1e2a44; z-index: 5; }
+  #header .title { font-size: 19px; font-weight: 800; letter-spacing: 1px; color: #4fc3ff; white-space: nowrap; }
+  #header button, #header select { font-size: 16px; padding: 9px 10px; border-radius: 10px;
+    border: 1px solid #33415e; background: #16162e; color: #fff; }
+  #header button:active { background: #2b2b55; }
+  #header select { max-width: 132px; }
+  #header .stat { font-size: 15px; color: #bcd8ff; white-space: nowrap; }
+  #header .stat b { color: #fff; font-size: 19px; }
+  #relayDot { width: 13px; height: 13px; border-radius: 50%; background: #f5a623; flex: none; }
+  .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 480px; max-height: 520px; overflow: auto; background: #101024; border: 2px solid #2a3a5f;
+    border-radius: 18px; padding: 20px; z-index: 10; display: none; }
+  .panel h2 { font-size: 24px; color: #4fc3ff; margin-bottom: 12px; }
+  .panel label { display: block; font-size: 17px; color: #cfe4ff; margin: 14px 0 4px; }
+  .panel input[type=text], .panel select { width: 100%; font-size: 18px; padding: 10px; border-radius: 10px;
+    border: 1px solid #33415e; background: #0a0a18; color: #fff; }
+  .panel input[type=range] { width: 100%; }
+  .panel .val { font-size: 16px; color: #fff; }
+  .panel .row { display: flex; gap: 10px; margin-top: 18px; }
+  .panel .row button { flex: 1; font-size: 19px; padding: 12px; border-radius: 12px; border: 1px solid #33415e;
+    background: #1c3a5e; color: #fff; }
+  .panel .hint { font-size: 14px; color: #8fa8c8; margin-top: 10px; line-height: 1.4; }
+  #endStats { font-size: 20px; line-height: 1.7; color: #eaf4ff; margin: 8px 0; }
+  #endStats b { color: #4fc3ff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="600" height="600"></canvas>
+
+  <div id="header">
+    <span class="title">PIANO FALLS</span>
+    <button id="btnStart">&#9654; Start</button>
+    <select id="songSelect">
+      <option value="twinkle">Twinkle Twinkle</option>
+      <option value="ode">Ode to Joy</option>
+      <option value="mary">Mary Had a Little Lamb</option>
+    </select>
+    <button id="btnFree">Free Play</button>
+    <span class="stat">Score <b id="score">0</b></span>
+    <span class="stat">Combo <b id="combo">0</b></span>
+    <span id="relayDot" title="relay status"></span>
+    <button id="btnSettings">&#9881;</button>
+  </div>
+
+  <div class="panel" id="settingsPanel">
+    <h2>Settings</h2>
+    <label for="inTopic">Relay topic (must match the iPhone bridge app)</label>
+    <input type="text" id="inTopic" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="inSpeed">Scroll speed <span class="val" id="speedVal"></span></label>
+    <input type="range" id="inSpeed" min="80" max="320" step="10">
+    <label for="inWindow">Timing window <span class="val" id="windowVal"></span></label>
+    <input type="range" id="inWindow" min="0.15" max="0.6" step="0.05">
+    <div class="hint" id="relayInfo">Relay: connecting&hellip;</div>
+    <div class="hint">The iPhone bridge posts every note you play to this topic on ntfy.sh.
+      The glasses app listens on the same topic. If you change the topic here,
+      change it in the bridge app too. The topic is public to anyone who guesses
+      it, so keep the random suffix.</div>
+    <div class="row">
+      <button id="btnSaveSettings">Save</button>
+      <button id="btnCloseSettings">Close</button>
+    </div>
+  </div>
+
+  <div class="panel" id="endPanel">
+    <h2>Song finished!</h2>
+    <div id="endStats"></div>
+    <div class="row">
+      <button id="btnAgain">Play again</button>
+      <button id="btnCloseEnd">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Piano Falls — Synthesia-style falling-notes rhythm game
+   for the Meta Ray-Ban Display (600x600 web app).
+   Notes arrive from the iPhone bridge via the ntfy.sh relay.
+   No external dependencies: everything is inline.
+   ============================================================ */
+
+var cv = document.getElementById('game');
+var ctx = cv.getContext('2d');
+
+/* ---------- note names & keyboard geometry (C4..C5) ---------- */
+var NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+function noteName(midi){ return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1); }
+
+var WHITE = [60, 62, 64, 65, 67, 69, 71, 72];   /* C4 D4 E4 F4 G4 A4 B4 C5 */
+var WHITE_W = 75;                                /* 600 / 8 white keys */
+var KEY_TOP = 510, KEY_H = 90;
+var BLACK_X = { 61: 75, 63: 150, 66: 300, 68: 375, 70: 450 }; /* centre x of each black key */
+var BLACK_W = 46, BLACK_H = 56;
+var FALL_TOP = 56;                               /* notes spawn just under the header */
+
+function keyGeom(midi){
+  var wi = WHITE.indexOf(midi);
+  if (wi >= 0) return { x: wi * WHITE_W, w: WHITE_W, black: false, cx: wi * WHITE_W + WHITE_W / 2 };
+  if (midi in BLACK_X) return { x: BLACK_X[midi] - BLACK_W / 2, w: BLACK_W, black: true, cx: BLACK_X[midi] };
+  return null;
+}
+function barGeom(midi){
+  var g = keyGeom(midi);
+  if (!g) return null;
+  var bw = g.black ? 36 : 58;
+  return { x: g.cx - bw / 2, w: bw };
+}
+
+/* ---------- songs: [midi, beats] ---------- */
+var SONGS = {
+  twinkle: { name: "Twinkle Twinkle", bpm: 100, notes: [
+    [60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],
+    [65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2],
+    [67,1],[67,1],[65,1],[65,1],[64,1],[64,1],[62,2],
+    [67,1],[67,1],[65,1],[65,1],[64,1],[64,1],[62,2],
+    [60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],
+    [65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2]
+  ]},
+  ode: { name: "Ode to Joy", bpm: 112, notes: [
+    [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1],[62,1],[62,2],
+    [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[62,1],[60,1],[60,2],
+    [62,1],[62,1],[64,1],[60,1],[62,1],[64,1],[65,1],[64,1],[60,1],[62,1],[64,1],[65,1],[64,1],[62,1],[60,1],[62,1],[60,2]
+  ]},
+  mary: { name: "Mary Had a Little Lamb", bpm: 100, notes: [
+    [64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,2],
+    [62,1],[62,1],[62,2],
+    [64,1],[67,1],[67,2],
+    [64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,1],[64,1],
+    [62,1],[62,1],[64,1],[62,1],[60,4]
+  ]}
+};
+
+function buildSongNotes(song){
+  var beat = 60 / song.bpm, t = 0, out = [];
+  for (var i = 0; i < song.notes.length; i++){
+    out.push({ midi: song.notes[i][0], start: t * beat, dur: song.notes[i][1] * beat,
+               state: 'pending', quality: null });
+    t += song.notes[i][1];
+  }
+  return { list: out, total: t * beat };
+}
+
+/* ---------- settings (localStorage) ---------- */
+var DEFAULT_TOPIC = "piano-falls-ivan-7d2q";
+function loadSettings(){
+  var s = { topic: DEFAULT_TOPIC, song: "twinkle", speed: 160, window: 0.35 };
+  try {
+    var raw = localStorage.getItem("pianofalls.settings");
+    if (raw){ var p = JSON.parse(raw); if (p.topic) s.topic = p.topic; if (p.song) s.song = p.song;
+      if (p.speed) s.speed = p.speed; if (p.window) s.window = p.window; }
+  } catch (e) {}
+  return s;
+}
+function saveSettings(){
+  try { localStorage.setItem("pianofalls.settings", JSON.stringify(settings)); } catch (e) {}
+}
+var settings = loadSettings();
+
+/* ---------- game state ---------- */
+var mode = 'song';            /* 'song' or 'free' */
+var playing = false;
+var songStartPerf = 0;        /* performance.now() at song time 0 */
+var pausedAt = 0;             /* song seconds when paused */
+var notes = [], songTotal = 0;
+var score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, perfects = 0;
+var feedback = null;          /* {text, color, until} */
+var litKeys = {};             /* midi -> {color, until} */
+var freeNoteName = '', freeNoteUntil = 0;
+var relayStatus = 'connecting';   /* connecting | live | offline */
+var lastNoteAt = 0;
+var lastMsgId = null;
+var es = null, polling = false, pollStop = false;
+
+function songTime(){
+  if (!playing) return pausedAt;
+  return (performance.now() - songStartPerf) / 1000;
+}
+function updateStats(){
+  document.getElementById('score').textContent = score;
+  document.getElementById('combo').textContent = combo;
+  var dot = document.getElementById('relayDot');
+  dot.style.background = relayStatus === 'live' ? '#35e08a'
+    : relayStatus === 'offline' ? '#ff5a5a' : '#f5a623';
+}
+function setFeedback(text, color){
+  feedback = { text: text, color: color, until: performance.now() + 700 };
+}
+function flashKey(midi, color){
+  litKeys[midi] = { color: color, until: performance.now() + 220 };
+}
+
+/* ---------- song control ---------- */
+function startSong(){
+  if (mode === 'free') return;
+  var built = buildSongNotes(SONGS[settings.song]);
+  notes = built.list; songTotal = built.total;
+  score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; perfects = 0;
+  litKeys = {}; feedback = null;
+  pausedAt = 0;
+  songStartPerf = performance.now() + 1000;   /* 1s countdown so notes can fall in */
+  playing = true;
+  document.getElementById('btnStart').innerHTML = "&#10074;&#10074; Pause";
+  document.getElementById('endPanel').style.display = 'none';
+  updateStats();
+}
+function pauseSong(){
+  if (!playing) return;
+  pausedAt = songTime();
+  playing = false;
+  document.getElementById('btnStart').innerHTML = "&#9654; Resume";
+}
+function resumeSong(){
+  if (playing || mode === 'free') return;
+  songStartPerf = performance.now() - pausedAt * 1000;
+  playing = true;
+  document.getElementById('btnStart').innerHTML = "&#10074;&#10074; Pause";
+}
+function endSong(){
+  playing = false;
+  document.getElementById('btnStart').innerHTML = "&#9654; Start";
+  var total = hits + misses;
+  var acc = total ? Math.round(100 * hits / total) : 100;
+  document.getElementById('endStats').innerHTML =
+    "Song: <b>" + SONGS[settings.song].name + "</b><br>" +
+    "Score: <b>" + score + "</b><br>" +
+    "Accuracy: <b>" + acc + "%</b> (" + hits + " hit / " + misses + " missed)<br>" +
+    "Perfect: <b>" + perfects + "</b> &nbsp; Max combo: <b>" + maxCombo + "</b>";
+  document.getElementById('endPanel').style.display = 'block';
+  updateStats();
+}
+function setMode(m){
+  mode = m;
+  playing = false; pausedAt = 0; notes = []; litKeys = {}; feedback = null;
+  freeNoteName = '';
+  var btn = document.getElementById('btnStart');
+  var sel = document.getElementById('songSelect');
+  if (m === 'free'){
+    btn.disabled = true; btn.innerHTML = "&#9834; Free Play";
+    sel.disabled = true;
+    document.getElementById('btnFree').textContent = "Songs";
+  } else {
+    btn.disabled = false; btn.innerHTML = "&#9654; Start";
+    sel.disabled = false;
+    document.getElementById('btnFree').textContent = "Free Play";
+  }
+}
+
+/* ---------- MIDI note handling (from relay, or tapped key) ---------- */
+function onNoteOn(midi, vel){
+  lastNoteAt = Date.now();
+  flashKey(midi, '#4fc3ff');
+  if (mode === 'free'){
+    freeNoteName = noteName(midi);
+    freeNoteUntil = performance.now() + 1200;
+    return;
+  }
+  if (!playing){
+    /* song loaded but not started: just light the key so Ivan can test the piano */
+    return;
+  }
+  var now = songTime(), best = null, bestDt = Infinity;
+  for (var i = 0; i < notes.length; i++){
+    var n = notes[i];
+    if (n.midi !== midi || n.state === 'missed') continue;
+    var dt = Math.abs(n.start - now);
+    if (dt <= settings.window && dt < bestDt){ best = n; bestDt = dt; }
+  }
+  if (best){
+    if (best.state === 'hit'){
+      flashKey(midi, '#35e08a');   /* replay of an already-hit note: flash, no penalty */
+      return;
+    }
+    best.state = 'hit';
+    best.quality = bestDt <= 0.10 ? 'perfect' : 'good';
+    score += best.quality === 'perfect' ? 150 : 100;
+    combo++; if (combo > maxCombo) maxCombo = combo;
+    hits++; if (best.quality === 'perfect') perfects++;
+    flashKey(midi, '#35e08a');
+    setFeedback(best.quality === 'perfect' ? 'PERFECT!' : 'GOOD', '#35e08a');
+    updateStats();
+  } else {
+    combo = 0;
+    flashKey(midi, '#ff5a5a');
+    setFeedback('WRONG', '#ff5a5a');
+    updateStats();
+  }
+}
+function onNoteOff(midi){
+  if (litKeys[midi]) delete litKeys[midi];
+}
+
+/* ---------- relay: ntfy.sh (EventSource first, fetch polling fallback) ---------- */
+function relayURL(path){
+  return "https://ntfy.sh/" + encodeURIComponent(settings.topic) + path;
+}
+function handlePayload(str){
+  var obj;
+  try { obj = JSON.parse(str); } catch (e) { return; }
+  var items = Array.isArray(obj) ? obj : [obj];
+  for (var i = 0; i < items.length; i++){
+    var it = items[i];
+    if (!it || typeof it.note !== 'number') continue;
+    if (it.t && (Date.now() - it.t > 3000)) continue;   /* ignore stale replays */
+    if (it.type === 'note_off') onNoteOff(it.note);
+    else onNoteOn(it.note, it.vel || 80);
+  }
+}
+function connectRelay(){
+  disconnectRelay();
+  relayStatus = 'connecting'; updateStats();
+  lastMsgId = null;
+  if (typeof EventSource !== 'undefined'){
+    try {
+      es = new EventSource(relayURL("/sse"));
+      es.onopen = function(){ relayStatus = 'live'; updateStats(); };
+      es.onmessage = function(ev){
+        var obj;
+        try { obj = JSON.parse(ev.data); } catch (e) { return; }
+        if (obj && obj.event === 'message' && obj.message){
+          if (obj.id) lastMsgId = obj.id;
+          relayStatus = 'live'; updateStats();
+          handlePayload(obj.message);
+        }
+      };
+      es.onerror = function(){
+        /* SSE failed (container may not allow it) — fall back to polling */
+        if (es){ es.close(); es = null; }
+        startPolling();
+      };
+      return;
+    } catch (e) { /* fall through to polling */ }
+  }
+  startPolling();
+}
+function disconnectRelay(){
+  if (es){ try { es.close(); } catch (e) {} es = null; }
+  pollStop = true; polling = false;
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+async function startPolling(){
+  if (polling) return;
+  polling = true; pollStop = false;
+  while (!pollStop){
+    try {
+      var since = lastMsgId ? ("&since=" + encodeURIComponent(lastMsgId)) : "&since=latest";
+      var res = await fetch(relayURL("/json?poll=1" + since), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var text = await res.text();
+      relayStatus = 'live'; updateStats();
+      var lines = text.split("\n");
+      for (var i = 0; i < lines.length; i++){
+        var line = lines[i].trim();
+        if (!line) continue;
+        var obj;
+        try { obj = JSON.parse(line); } catch (e) { continue; }
+        if (obj && obj.event === 'message' && obj.message){
+          if (obj.id) lastMsgId = obj.id;
+          handlePayload(obj.message);
+        }
+      }
+    } catch (e) {
+      relayStatus = 'offline'; updateStats();
+      await sleep(1000);
+    }
+    await sleep(150);
+  }
+  polling = false;
+}
+
+/* ---------- drawing ---------- */
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw(){
+  ctx.clearRect(0, 0, 600, 600);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 600, 600);
+
+  var now = playing ? songTime() : pausedAt;
+  var speed = settings.speed;
+
+  /* --- falling bars --- */
+  if (mode === 'song'){
+    for (var i = 0; i < notes.length; i++){
+      var n = notes[i];
+      var yBottom = KEY_TOP - (n.start - now) * speed;
+      var yTop = yBottom - n.dur * speed;
+      if (yBottom < FALL_TOP - 20 || yTop > KEY_TOP + 4) continue;
+      var g = barGeom(n.midi);
+      if (!g) continue;
+      var y0 = Math.max(yTop, FALL_TOP);
+      var y1 = Math.min(yBottom, KEY_TOP);
+      if (y1 - y0 < 4) continue;
+      var color = n.state === 'hit' ? '#35e08a' : n.state === 'missed' ? '#5a5a6a' : '#3fb8ff';
+      var glow = n.state === 'hit' ? '#35e08a' : n.state === 'missed' ? '#333344' : '#1e90ff';
+      ctx.save();
+      ctx.shadowColor = glow; ctx.shadowBlur = 16;
+      ctx.fillStyle = color;
+      roundRect(g.x, y0, g.w, y1 - y0, 7);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      roundRect(g.x + 5, y0, 5, y1 - y0, 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /* --- hit line --- */
+  ctx.save();
+  ctx.strokeStyle = 'rgba(79,195,255,0.85)';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#1e90ff'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(0, KEY_TOP); ctx.lineTo(600, KEY_TOP); ctx.stroke();
+  ctx.restore();
+
+  /* --- keyboard --- */
+  var t = performance.now();
+  /* white keys */
+  for (var wi = 0; wi < WHITE.length; wi++){
+    var midi = WHITE[wi], x = wi * WHITE_W;
+    var lit = litKeys[midi];
+    var active = false;
+    if (mode === 'song' && playing){
+      for (var j = 0; j < notes.length; j++){
+        var n2 = notes[j];
+        if (n2.midi === midi && n2.state !== 'missed' && now >= n2.start && now <= n2.start + n2.dur){ active = true; break; }
+      }
+    }
+    ctx.fillStyle = lit ? lit.color : active ? '#3fb8ff' : '#f2f2f2';
+    ctx.fillRect(x + 1, KEY_TOP, WHITE_W - 2, KEY_H);
+    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, KEY_TOP + 0.5, WHITE_W - 1, KEY_H - 1);
+    if (lit || active){
+      ctx.save(); ctx.shadowColor = lit ? lit.color : '#1e90ff'; ctx.shadowBlur = 18;
+      ctx.fillStyle = lit ? lit.color : '#3fb8ff';
+      ctx.fillRect(x + 1, KEY_TOP, WHITE_W - 2, 6); ctx.restore();
+    }
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(noteName(midi), x + WHITE_W / 2, KEY_TOP + KEY_H - 10);
+  }
+  /* black keys */
+  for (var b = 0; b < 5; b++){
+    var bmidi = [61, 63, 66, 68, 70][b];
+    var bx = BLACK_X[bmidi] - BLACK_W / 2;
+    var blit = litKeys[bmidi];
+    var bactive = false;
+    if (mode === 'song' && playing){
+      for (var k = 0; k < notes.length; k++){
+        var n3 = notes[k];
+        if (n3.midi === bmidi && n3.state !== 'missed' && now >= n3.start && now <= n3.start + n3.dur){ bactive = true; break; }
+      }
+    }
+    ctx.save();
+    if (blit || bactive){ ctx.shadowColor = blit ? blit.color : '#1e90ff'; ctx.shadowBlur = 16; }
+    ctx.fillStyle = blit ? blit.color : bactive ? '#3fb8ff' : '#151515';
+    roundRect(bx, KEY_TOP, BLACK_W, BLACK_H, 5);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+    roundRect(bx, KEY_TOP, BLACK_W, BLACK_H, 5); ctx.stroke();
+  }
+
+  /* --- feedback text --- */
+  if (feedback && t < feedback.until){
+    var a = 1 - (feedback.until - t) / 700;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.25, 1 - a * 0.6);
+    ctx.fillStyle = feedback.color;
+    ctx.font = '900 44px Arial'; ctx.textAlign = 'center';
+    ctx.shadowColor = feedback.color; ctx.shadowBlur = 22;
+    ctx.fillText(feedback.text, 300, 300);
+    ctx.restore();
+  }
+
+  /* --- free play: big note name --- */
+  if (mode === 'free'){
+    ctx.fillStyle = '#4fc3ff';
+    ctx.font = '800 26px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('FREE PLAY — play any key', 300, 120);
+    if (freeNoteName && t < freeNoteUntil){
+      ctx.save();
+      ctx.fillStyle = '#fff';
+      ctx.font = '900 92px Arial';
+      ctx.shadowColor = '#1e90ff'; ctx.shadowBlur = 30;
+      ctx.fillText(freeNoteName, 300, 300);
+      ctx.restore();
+    }
+  }
+
+  /* --- idle hints --- */
+  if (mode === 'song' && !playing && notes.length === 0){
+    ctx.fillStyle = '#8fa8c8';
+    ctx.font = '20px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('Tap Start, then play the falling notes on your piano.', 300, 200);
+    ctx.fillText('Blue bars land on the keys — play that note on time.', 300, 232);
+    if (Date.now() - lastNoteAt > 8000){
+      ctx.fillStyle = relayStatus === 'live' ? '#35e08a' : '#f5a623';
+      ctx.fillText(relayStatus === 'live'
+        ? 'Relay connected — waiting for your piano…'
+        : 'Relay not connected — check the topic in Settings.', 300, 268);
+    }
+  }
+
+  /* --- miss check + song end --- */
+  if (mode === 'song' && playing){
+    for (var m = 0; m < notes.length; m++){
+      var nm = notes[m];
+      if (nm.state === 'pending' && now > nm.start + settings.window){
+        nm.state = 'missed'; misses++; combo = 0;
+        setFeedback('MISS', '#ff5a5a');
+        updateStats();
+      }
+    }
+    if (now > songTotal + 1.5) endSong();
+  }
+
+  requestAnimationFrame(draw);
+}
+
+/* ---------- tap a keyboard key to simulate a note (testing) ---------- */
+cv.addEventListener('click', function(ev){
+  var rect = cv.getBoundingClientRect();
+  var x = (ev.clientX - rect.left) * (600 / rect.width);
+  var y = (ev.clientY - rect.top) * (600 / rect.height);
+  if (y < KEY_TOP) return;
+  var midi = null;
+  if (y < KEY_TOP + BLACK_H){
+    for (var b = 0; b < 5; b++){
+      var bm = [61, 63, 66, 68, 70][b];
+      if (Math.abs(x - BLACK_X[bm]) <= BLACK_W / 2){ midi = bm; break; }
+    }
+  }
+  if (midi === null){
+    var wi = Math.floor(x / WHITE_W);
+    if (wi >= 0 && wi < WHITE.length) midi = WHITE[wi];
+  }
+  if (midi !== null){
+    onNoteOn(midi, 90);
+    setTimeout(function(){ onNoteOff(midi); }, 250);
+  }
+});
+
+/* ---------- wiring ---------- */
+document.getElementById('btnStart').addEventListener('click', function(){
+  if (mode === 'free') return;
+  if (playing) pauseSong();
+  else if (pausedAt > 0 && notes.length) resumeSong();
+  else startSong();
+});
+document.getElementById('songSelect').addEventListener('change', function(){
+  settings.song = this.value;
+  saveSettings();
+  playing = false; pausedAt = 0; notes = [];
+  document.getElementById('btnStart').innerHTML = "&#9654; Start";
+});
+document.getElementById('btnFree').addEventListener('click', function(){
+  setMode(mode === 'free' ? 'song' : 'free');
+});
+document.getElementById('btnSettings').addEventListener('click', function(){
+  document.getElementById('inTopic').value = settings.topic;
+  document.getElementById('inSpeed').value = settings.speed;
+  document.getElementById('inWindow').value = settings.window;
+  document.getElementById('speedVal').textContent = settings.speed + ' px/s';
+  document.getElementById('windowVal').textContent = '±' + settings.window.toFixed(2) + 's';
+  document.getElementById('relayInfo').textContent =
+    'Relay: ' + relayStatus + (lastNoteAt ? ' · last note ' + Math.round((Date.now() - lastNoteAt) / 1000) + 's ago' : ' · no notes yet');
+  document.getElementById('settingsPanel').style.display = 'block';
+});
+document.getElementById('inSpeed').addEventListener('input', function(){
+  document.getElementById('speedVal').textContent = this.value + ' px/s';
+});
+document.getElementById('inWindow').addEventListener('input', function(){
+  document.getElementById('windowVal').textContent = '±' + Number(this.value).toFixed(2) + 's';
+});
+document.getElementById('btnSaveSettings').addEventListener('click', function(){
+  var newTopic = document.getElementById('inTopic').value.trim();
+  if (newTopic) settings.topic = newTopic;
+  settings.speed = Number(document.getElementById('inSpeed').value);
+  settings.window = Number(document.getElementById('inWindow').value);
+  saveSettings();
+  document.getElementById('settingsPanel').style.display = 'none';
+  connectRelay();
+});
+document.getElementById('btnCloseSettings').addEventListener('click', function(){
+  document.getElementById('settingsPanel').style.display = 'none';
+});
+document.getElementById('btnAgain').addEventListener('click', function(){
+  document.getElementById('endPanel').style.display = 'none';
+  startSong();
+});
+document.getElementById('btnCloseEnd').addEventListener('click', function(){
+  document.getElementById('endPanel').style.display = 'none';
+});
+
+/* ---------- init ---------- */
+document.getElementById('songSelect').value = settings.song;
+updateStats();
+connectRelay();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
