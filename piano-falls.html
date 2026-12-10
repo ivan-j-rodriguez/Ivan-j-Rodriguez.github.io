@@ -66,6 +66,7 @@
     <input type="range" id="inSpeed" min="80" max="320" step="10">
     <label for="inWindow">Timing window <span class="val" id="windowVal"></span></label>
     <input type="range" id="inWindow" min="0.15" max="0.6" step="0.05">
+    <label><input type="checkbox" id="inWait" style="width:22px;height:22px;vertical-align:middle;margin-right:8px;"> Wait for me — the song pauses until you play each note</label>
     <div class="hint" id="relayInfo">Relay: connecting&hellip;</div>
     <div class="hint">The iPhone bridge posts every note you play to this topic on ntfy.sh.
       The glasses app listens on the same topic. If you change the topic here,
@@ -160,11 +161,12 @@ function buildSongNotes(song){
 /* ---------- settings (localStorage) ---------- */
 var DEFAULT_TOPIC = "piano-falls-ivan-7d2q";
 function loadSettings(){
-  var s = { topic: DEFAULT_TOPIC, song: "twinkle", speed: 160, window: 0.35 };
+  var s = { topic: DEFAULT_TOPIC, song: "twinkle", speed: 160, window: 0.35, wait: false };
   try {
     var raw = localStorage.getItem("pianofalls.settings");
     if (raw){ var p = JSON.parse(raw); if (p.topic) s.topic = p.topic; if (p.song) s.song = p.song;
-      if (p.speed) s.speed = p.speed; if (p.window) s.window = p.window; }
+      if (p.speed) s.speed = p.speed; if (p.window) s.window = p.window;
+      if (typeof p.wait === 'boolean') s.wait = p.wait; }
   } catch (e) {}
   return s;
 }
@@ -178,6 +180,7 @@ var mode = 'song';            /* 'song' or 'free' */
 var playing = false;
 var songStartPerf = 0;        /* performance.now() at song time 0 */
 var pausedAt = 0;             /* song seconds when paused */
+var waitTime = 0;             /* frozen song time in wait-for-me mode */
 var notes = [], songTotal = 0;
 var score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, perfects = 0;
 var feedback = null;          /* {text, color, until} */
@@ -190,6 +193,7 @@ var es = null, polling = false, pollStop = false;
 
 function songTime(){
   if (!playing) return pausedAt;
+  if (settings.wait) return waitTime;
   return (performance.now() - songStartPerf) / 1000;
 }
 function updateStats(){
@@ -214,7 +218,11 @@ function startSong(){
   score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; perfects = 0;
   litKeys = {}; feedback = null;
   pausedAt = 0;
-  songStartPerf = performance.now() + 1000;   /* 1s countdown so notes can fall in */
+  if (settings.wait){
+    waitTime = notes.length ? notes[0].start : 0;   /* first note sits on the line, waiting */
+  } else {
+    songStartPerf = performance.now() + 1000;   /* 1s countdown so notes can fall in */
+  }
   playing = true;
   document.getElementById('btnStart').innerHTML = "&#10074;&#10074; Pause";
   document.getElementById('endPanel').style.display = 'none';
@@ -228,7 +236,11 @@ function pauseSong(){
 }
 function resumeSong(){
   if (playing || mode === 'free') return;
-  songStartPerf = performance.now() - pausedAt * 1000;
+  if (settings.wait){
+    waitTime = pausedAt;
+  } else {
+    songStartPerf = performance.now() - pausedAt * 1000;
+  }
   playing = true;
   document.getElementById('btnStart').innerHTML = "&#10074;&#10074; Pause";
 }
@@ -263,6 +275,40 @@ function setMode(m){
 }
 
 /* ---------- MIDI note handling (from relay, or tapped key) ---------- */
+function nextPending(){
+  for (var i = 0; i < notes.length; i++){
+    if (notes[i].state === 'pending') return notes[i];
+  }
+  return null;
+}
+function waitNoteOn(midi){
+  var cur = nextPending();
+  if (!cur) return;
+  if (midi === cur.midi){
+    cur.state = 'hit';
+    cur.quality = 'good';
+    score += 100;
+    combo++; if (combo > maxCombo) maxCombo = combo;
+    hits++;
+    flashKey(midi, '#35e08a');
+    setFeedback('GOOD', '#35e08a');
+    updateStats();
+    /* advance only when every note at this step is done (handles chords) */
+    var moreAtSameStep = false;
+    for (var i = 0; i < notes.length; i++){
+      if (notes[i].state === 'pending' && notes[i].start === waitTime){ moreAtSameStep = true; break; }
+    }
+    if (moreAtSameStep) return;
+    var nxt = nextPending();
+    if (nxt) waitTime = nxt.start;
+    else endSong();
+  } else {
+    combo = 0;
+    flashKey(midi, '#ff5a5a');
+    setFeedback('Play ' + noteName(cur.midi), '#ff5a5a');
+    updateStats();
+  }
+}
 function onNoteOn(midi, vel){
   lastNoteAt = Date.now();
   flashKey(midi, '#4fc3ff');
@@ -273,6 +319,10 @@ function onNoteOn(midi, vel){
   }
   if (!playing){
     /* song loaded but not started: just light the key so Ivan can test the piano */
+    return;
+  }
+  if (settings.wait){
+    waitNoteOn(midi);
     return;
   }
   var now = songTime(), best = null, bestDt = Infinity;
@@ -513,6 +563,22 @@ function draw(){
     }
   }
 
+  /* --- wait-for-me: show the note to play --- */
+  if (mode === 'song' && playing && settings.wait){
+    var cur = nextPending();
+    if (cur){
+      ctx.save();
+      ctx.fillStyle = '#4fc3ff';
+      ctx.font = '800 26px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('WAIT FOR ME — play this note', 300, 120);
+      ctx.fillStyle = '#fff';
+      ctx.font = '900 92px Arial';
+      ctx.shadowColor = '#1e90ff'; ctx.shadowBlur = 30;
+      ctx.fillText(noteName(cur.midi), 300, 210);
+      ctx.restore();
+    }
+  }
+
   /* --- idle hints --- */
   if (mode === 'song' && !playing && notes.length === 0){
     ctx.fillStyle = '#8fa8c8';
@@ -527,8 +593,8 @@ function draw(){
     }
   }
 
-  /* --- miss check + song end --- */
-  if (mode === 'song' && playing){
+  /* --- miss check + song end (normal mode only; wait mode never times out) --- */
+  if (mode === 'song' && playing && !settings.wait){
     for (var m = 0; m < notes.length; m++){
       var nm = notes[m];
       if (nm.state === 'pending' && now > nm.start + settings.window){
@@ -586,6 +652,7 @@ document.getElementById('btnSettings').addEventListener('click', function(){
   document.getElementById('inTopic').value = settings.topic;
   document.getElementById('inSpeed').value = settings.speed;
   document.getElementById('inWindow').value = settings.window;
+  document.getElementById('inWait').checked = !!settings.wait;
   document.getElementById('speedVal').textContent = settings.speed + ' px/s';
   document.getElementById('windowVal').textContent = '±' + settings.window.toFixed(2) + 's';
   document.getElementById('relayInfo').textContent =
@@ -603,6 +670,7 @@ document.getElementById('btnSaveSettings').addEventListener('click', function(){
   if (newTopic) settings.topic = newTopic;
   settings.speed = Number(document.getElementById('inSpeed').value);
   settings.window = Number(document.getElementById('inWindow').value);
+  settings.wait = document.getElementById('inWait').checked;
   saveSettings();
   document.getElementById('settingsPanel').style.display = 'none';
   connectRelay();
