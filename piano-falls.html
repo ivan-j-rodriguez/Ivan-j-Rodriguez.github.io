@@ -12,13 +12,14 @@
   #app { position: relative; width: 600px; height: 600px; background: #000; color: #fff; }
   #game { position: absolute; left: 0; top: 0; width: 600px; height: 600px; display: block; }
   #header { position: absolute; left: 0; top: 0; width: 600px; height: 54px;
-    display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+    display: flex; align-items: center; gap: 5px; padding: 6px 8px;
     background: rgba(8, 8, 18, 0.94); border-bottom: 1px solid #1e2a44; z-index: 5; }
-  #header .title { font-size: 19px; font-weight: 800; letter-spacing: 1px; color: #4fc3ff; white-space: nowrap; }
-  #header button, #header select { font-size: 16px; padding: 9px 10px; border-radius: 10px;
+  #header .title { font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #4fc3ff; white-space: nowrap; }
+  #header button, #header select { font-size: 15px; padding: 8px 8px; border-radius: 10px;
     border: 1px solid #33415e; background: #16162e; color: #fff; }
   #header button:active { background: #2b2b55; }
-  #header select { max-width: 132px; }
+  #header button.on { background: #1c5a2e; border-color: #35e08a; color: #bff5d2; }
+  #header select { max-width: 120px; }
   #header .stat { font-size: 15px; color: #bcd8ff; white-space: nowrap; }
   #header .stat b { color: #fff; font-size: 19px; }
   #relayDot { width: 13px; height: 13px; border-radius: 50%; background: #f5a623; flex: none; }
@@ -34,6 +35,10 @@
   .panel .row { display: flex; gap: 10px; margin-top: 18px; }
   .panel .row button { flex: 1; font-size: 19px; padding: 12px; border-radius: 12px; border: 1px solid #33415e;
     background: #1c3a5e; color: #fff; }
+  .stepper { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+  .stepper button { flex: 0 0 52px; font-size: 24px; padding: 8px 0; border-radius: 10px; border: 1px solid #33415e; background: #16162e; color: #fff; }
+  .stepper button:active { background: #2b2b55; }
+  .stepper .val { flex: 1; text-align: center; font-size: 18px; color: #fff; }
   .panel .hint { font-size: 14px; color: #8fa8c8; margin-top: 10px; line-height: 1.4; }
   #endStats { font-size: 20px; line-height: 1.7; color: #eaf4ff; margin: 8px 0; }
   #endStats b { color: #4fc3ff; }
@@ -44,7 +49,7 @@
   <canvas id="game" width="600" height="600"></canvas>
 
   <div id="header">
-    <span class="title">PIANO FALLS</span>
+    <span class="title">&#9834;</span>
     <button id="btnStart">&#9654; Start</button>
     <select id="songSelect">
       <option value="twinkle">Twinkle Twinkle</option>
@@ -52,6 +57,7 @@
       <option value="mary">Mary Had a Little Lamb</option>
     </select>
     <button id="btnFree">Free Play</button>
+    <button id="btnWait">Wait: Off</button>
     <span class="stat">Score <b id="score">0</b></span>
     <span class="stat">Combo <b id="combo">0</b></span>
     <span id="relayDot" title="relay status"></span>
@@ -62,11 +68,18 @@
     <h2>Settings</h2>
     <label for="inTopic">Relay topic (must match the iPhone bridge app)</label>
     <input type="text" id="inTopic" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label for="inSpeed">Scroll speed <span class="val" id="speedVal"></span></label>
-    <input type="range" id="inSpeed" min="80" max="320" step="10">
-    <label for="inWindow">Timing window <span class="val" id="windowVal"></span></label>
-    <input type="range" id="inWindow" min="0.15" max="0.6" step="0.05">
-    <label><input type="checkbox" id="inWait" style="width:22px;height:22px;vertical-align:middle;margin-right:8px;"> Wait for me — the song pauses until you play each note</label>
+    <label>Scroll speed</label>
+    <div class="stepper">
+      <button id="btnSpeedDown">&minus;</button>
+      <span class="val" id="speedVal"></span>
+      <button id="btnSpeedUp">+</button>
+    </div>
+    <label>Timing window</label>
+    <div class="stepper">
+      <button id="btnWindowDown">&minus;</button>
+      <span class="val" id="windowVal"></span>
+      <button id="btnWindowUp">+</button>
+    </div>
     <div class="hint" id="relayInfo">Relay: connecting&hellip;</div>
     <div class="hint">The iPhone bridge posts every note you play to this topic on ntfy.sh.
       The glasses app listens on the same topic. If you change the topic here,
@@ -633,6 +646,32 @@ cv.addEventListener('click', function(ev){
 });
 
 /* ---------- wiring ---------- */
+function updateWaitBtn(){
+  var b = document.getElementById('btnWait');
+  b.textContent = settings.wait ? 'Wait: On' : 'Wait: Off';
+  b.classList.toggle('on', !!settings.wait);
+}
+function syncSettingsPanel(){
+  document.getElementById('speedVal').textContent = settings.speed + ' px/s';
+  document.getElementById('windowVal').textContent = '±' + settings.window.toFixed(2) + 's';
+}
+document.getElementById('btnWait').addEventListener('click', function(){
+  settings.wait = !settings.wait;
+  saveSettings();
+  updateWaitBtn();
+});
+document.getElementById('btnSpeedDown').addEventListener('click', function(){
+  settings.speed = Math.max(80, settings.speed - 20); saveSettings(); syncSettingsPanel();
+});
+document.getElementById('btnSpeedUp').addEventListener('click', function(){
+  settings.speed = Math.min(320, settings.speed + 20); saveSettings(); syncSettingsPanel();
+});
+document.getElementById('btnWindowDown').addEventListener('click', function(){
+  settings.window = Math.max(0.15, +(settings.window - 0.05).toFixed(2)); saveSettings(); syncSettingsPanel();
+});
+document.getElementById('btnWindowUp').addEventListener('click', function(){
+  settings.window = Math.min(0.60, +(settings.window + 0.05).toFixed(2)); saveSettings(); syncSettingsPanel();
+});
 document.getElementById('btnStart').addEventListener('click', function(){
   if (mode === 'free') return;
   if (playing) pauseSong();
@@ -650,27 +689,14 @@ document.getElementById('btnFree').addEventListener('click', function(){
 });
 document.getElementById('btnSettings').addEventListener('click', function(){
   document.getElementById('inTopic').value = settings.topic;
-  document.getElementById('inSpeed').value = settings.speed;
-  document.getElementById('inWindow').value = settings.window;
-  document.getElementById('inWait').checked = !!settings.wait;
-  document.getElementById('speedVal').textContent = settings.speed + ' px/s';
-  document.getElementById('windowVal').textContent = '±' + settings.window.toFixed(2) + 's';
+  syncSettingsPanel();
   document.getElementById('relayInfo').textContent =
     'Relay: ' + relayStatus + (lastNoteAt ? ' · last note ' + Math.round((Date.now() - lastNoteAt) / 1000) + 's ago' : ' · no notes yet');
   document.getElementById('settingsPanel').style.display = 'block';
 });
-document.getElementById('inSpeed').addEventListener('input', function(){
-  document.getElementById('speedVal').textContent = this.value + ' px/s';
-});
-document.getElementById('inWindow').addEventListener('input', function(){
-  document.getElementById('windowVal').textContent = '±' + Number(this.value).toFixed(2) + 's';
-});
 document.getElementById('btnSaveSettings').addEventListener('click', function(){
   var newTopic = document.getElementById('inTopic').value.trim();
   if (newTopic) settings.topic = newTopic;
-  settings.speed = Number(document.getElementById('inSpeed').value);
-  settings.window = Number(document.getElementById('inWindow').value);
-  settings.wait = document.getElementById('inWait').checked;
   saveSettings();
   document.getElementById('settingsPanel').style.display = 'none';
   connectRelay();
@@ -688,6 +714,7 @@ document.getElementById('btnCloseEnd').addEventListener('click', function(){
 
 /* ---------- init ---------- */
 document.getElementById('songSelect').value = settings.song;
+updateWaitBtn();
 updateStats();
 connectRelay();
 requestAnimationFrame(draw);
