@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600"><title>Shopping Route</title><style>body{background:#000;color:#fff;font-family:sans-serif;margin:18px;text-align:center}h1{font-size:30px;color:#7ec8ff;margin:6px}#arrow{font-size:150px;line-height:1;color:#7ec8ff}#item{font-size:40px;font-weight:bold}#where{font-size:30px;color:#ffd97e}#step{font-size:24px;color:#aaa}button{font-size:30px;padding:16px 34px;margin:10px;border-radius:14px;border:2px solid #7ec8ff;background:#111;color:#fff}#map{font-size:20px;color:#888;margin-top:14px;line-height:1.5}</style></head><body>
+<h1>Wegmans Route</h1>
+<div id="arrow">↑</div><div id="item"></div><div id="where"></div><div id="step"></div>
+<button onclick="done()">Got it ✓</button><button onclick="back()">Back</button>
+<div id="map">ENTRANCE → produce · bakery · meat · dairy · frozen · aisles 1–16<br>layout uncalibrated — tell Pip corrections after first walk</div>
+<script>
+var steps=[
+{arrow:"↑",item:"Head in",where:"Entrance → meat section"},
+{arrow:"→",item:"Ground beef 1 lb",where:"Meat section"},
+{arrow:"→",item:"Smoked sausage 14 oz",where:"Meat / deli case"},
+{arrow:"↓",item:"Checkout",where:"Front registers"}];
+var i=0;
+function show(){var s=steps[i];document.getElementById('arrow').textContent=s.arrow;document.getElementById('item').textContent=s.item;document.getElementById('where').textContent=s.where;document.getElementById('step').textContent='Step '+(i+1)+' of '+steps.length;}
+function done(){if(i<steps.length-1)i++;show();}
+function back(){if(i>0)i--;show();}
+show();
+</script></body></html>
