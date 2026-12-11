@@ -1,15 +1,1 @@
-{
-  "applinks": {
-    "apps": [],
-    "details": [
-      {
-        "appID": "Z3XLD9BCV5.com.ivanrodriguez.ChessCoach",
-        "paths": ["/prod/*"]
-      },
-      {
-        "appID": "Z3XLD9BCV5.com.ivanrodriguez.MathSolver",
-        "paths": ["/math/*"]
-      }
-    ]
-  }
-}
+{"applinks":{"apps":[],"details":[{"appID":"Z3XLD9BCV5.com.ivanrodriguez.ChessCoach","paths":["/prod/*"]},{"appID":"Z3XLD9BCV5.com.ivanrodriguez.MathSolver","paths":["/math/*"]},{"appID":"Z3XLD9BCV5.com.ivanrodriguez.PianoFallsAR","paths":["/piano/*"]}]}}
