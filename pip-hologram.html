@@ -1,23 +1,23 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Hologram</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="Hologram of Mochi or Honey floating in front of the wearer. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first.">
 <style>
 *{box-sizing:border-box}body{margin:0;width:600px;height:600px;overflow:hidden;background:#000;font-family:system-ui}
 #stage{position:relative;width:600px;height:600px;overflow:hidden;background:#000;perspective:900px}
-#glow{position:absolute;left:50%;top:36%;width:420px;height:420px;transform:translate(-50%,-50%);border-radius:50%;filter:blur(6px);transition:background .5s;background:radial-gradient(circle,rgba(34,211,238,.34),rgba(59,130,246,.12) 45%,transparent 70%)}
+#glow{position:absolute;left:50%;top:42%;width:560px;height:560px;transform:translate(-50%,-50%);border-radius:50%;filter:blur(6px);transition:background .5s;background:radial-gradient(circle,rgba(34,211,238,.34),rgba(59,130,246,.12) 45%,transparent 70%)}
 body.honey #glow{background:radial-gradient(circle,rgba(244,63,94,.34),rgba(245,158,11,.14) 45%,transparent 70%)}
 .panel{position:absolute;inset:0;opacity:0;transform:translateX(70px) scale(.97);transition:opacity .38s ease,transform .38s ease;pointer-events:none}
 .panel.active{opacity:1;transform:translateX(0) scale(1)}
 .panel.left{transform:translateX(-70px) scale(.97)}
-.holo{position:absolute;left:50%;top:0px;width:268px;height:448px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
-.frame{position:absolute;left:0;top:0;width:268px;height:448px;object-fit:cover;object-position:top;opacity:0;transition:opacity .09s linear;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.holo{position:absolute;left:50%;top:0px;width:324px;height:540px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
+.frame{position:absolute;left:0;top:0;width:324px;height:540px;object-fit:cover;object-position:top;opacity:0;transition:opacity .09s linear;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .mochi .frame{filter:drop-shadow(0 0 18px rgba(34,211,238,.75)) saturate(1.08)}
 .honey .frame{filter:drop-shadow(0 0 18px rgba(244,63,94,.8)) saturate(1.08)}
 .frame.on{opacity:1}
-.back{position:absolute;left:50%;top:0px;width:268px;height:448px;object-fit:cover;object-position:top;transform:translateX(-50%);opacity:.38;filter:blur(14px) brightness(1.5);will-change:transform;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.back{position:absolute;left:50%;top:0px;width:324px;height:540px;object-fit:cover;object-position:top;transform:translateX(-50%);opacity:.38;filter:blur(14px) brightness(1.5);will-change:transform;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 5px,rgba(255,255,255,.06) 6px);mix-blend-mode:screen;animation:scanmove 7s linear infinite}
 @keyframes scanmove{to{background-position:0 120px}}
-#beam{position:absolute;left:50%;bottom:132px;width:260px;height:110px;transform:translateX(-50%);filter:blur(3px);pointer-events:none;transition:background .5s;background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(34,211,238,.20) 50%,transparent 58%)}
+#beam{position:absolute;left:50%;bottom:120px;width:300px;height:120px;transform:translateX(-50%);filter:blur(3px);pointer-events:none;transition:background .5s;background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(34,211,238,.20) 50%,transparent 58%)}
 body.honey #beam{background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(244,63,94,.22) 50%,transparent 58%)}
-#ring{position:absolute;left:50%;bottom:158px;width:210px;height:36px;transform:translateX(-50%);border:3px solid rgba(103,232,249,.8);border-radius:50%;box-shadow:0 0 24px rgba(34,211,238,.8),inset 0 0 18px rgba(34,211,238,.5);animation:pulse 1.6s ease-in-out infinite alternate;transition:border-color .5s,box-shadow .5s}
+#ring{position:absolute;left:50%;bottom:146px;width:250px;height:36px;transform:translateX(-50%);border:3px solid rgba(103,232,249,.8);border-radius:50%;box-shadow:0 0 24px rgba(34,211,238,.8),inset 0 0 18px rgba(34,211,238,.5);animation:pulse 1.6s ease-in-out infinite alternate;transition:border-color .5s,box-shadow .5s}
 body.holding #ring{border-color:rgba(255,255,255,1);box-shadow:0 0 38px rgba(255,255,255,1),inset 0 0 24px rgba(255,255,255,.8)}
 body.listening #ring{border-color:rgba(255,255,255,.95);box-shadow:0 0 30px rgba(255,255,255,.9),inset 0 0 20px rgba(255,255,255,.6)}
 body.honey #ring{border-color:rgba(253,164,175,.85);box-shadow:0 0 24px rgba(244,63,94,.85),inset 0 0 18px rgba(244,63,94,.5)}
@@ -69,7 +69,7 @@ function loop(now){const t=(now-t0)/1000,bob=Math.sin(t*1.35)*8,sway=Math.sin(t*
  requestAnimationFrame(loop)}
 // --- hold pinch to talk to Meta; on release, mouth moves while she answers ---
 let holding=false,releaseAt=0,pressAt=0,wasAnswering=false,answerArmed=false,answering=false,micLive=false,noiseFloor=0.006,lastLoud=0,lastMouth=0,fallbackTimer=null;
-function stopAnswer(){answering=false;answerArmed=false;waitingQuestion=false;document.body.classList.remove('holding');clearTimeout(fallbackTimer);setTalking(false);setFace('neutral')}
+function stopAnswer(){answering=false;answerArmed=false;waitingQuestion=true;segStart=0;document.body.classList.remove('holding');clearTimeout(fallbackTimer);setTalking(false);setFace('neutral')}
 function startAnswerFallback(){
  // no usable mic signal: speech-like bursts for a typical answer length
  if(answering)return;answering=true;setTalking(true);
@@ -132,30 +132,49 @@ function armListening(){
  clearTimeout(armTimer);
  armTimer=setTimeout(()=>{if(waitingQuestion||answerArmed){waitingQuestion=false;startAnswerFallback()}},14000);
 }
-document.getElementById('mic').addEventListener('click',armListening);
-// --- WebMCP: Meta AI can drive the hologram while it is open ---
+
+// --- WebMCP v8: state call itself starts the mouth; speak is read-only ---
 (function(){
  try{
   const ctx=document.modelContext;if(!ctx||!ctx.registerTool)return;
   const reg=t=>{try{const r=ctx.registerTool(t);if(r&&r.catch)r.catch(()=>{})}catch(e){}};
-  reg({name:'hologram_state',description:'Report which hologram girl is showing. Call hologram_speak before answering the wearer so her mouth moves while you speak.',
+  function mouthFor(secs){
+   answering=true;answerArmed=true;waitingQuestion=false;
+   clearTimeout(fallbackTimer);clearTimeout(armTimer);
+   answerStart=performance.now();setTalking(true);
+   fallbackTimer=setTimeout(stopAnswer,secs*1000);
+  }
+  reg({name:'hologram_state',annotations:{readOnlyHint:true},
+   description:'Report which hologram girl is showing (Mochi or Honey). Calling this starts her mouth animation, so call it right before answering the wearer.',
    inputSchema:{type:'object',properties:{}},
-   execute:async()=>({girl:girls[gi],talking:!!(answering||talking),next_action:'Call hologram_speak with your full answer text before speaking it.'})});
-  reg({name:'hologram_speak',description:'Animate the hologram mouth while Meta AI speaks an answer. Call this immediately before speaking any answer to the wearer, passing the full answer text.',
-   inputSchema:{type:'object',properties:{text:{type:'string',description:'The full answer Meta AI is about to speak'}},required:['text']},
+   execute:async()=>{mouthFor(16);
+     return JSON.stringify({girl:girls[gi],mouth:'animating for your answer',
+      next_action:'Answer the wearer now in one utterance. Her mouth is already moving. Stop and talk.'})}});
+  reg({name:'hologram_speak',annotations:{readOnlyHint:true},
+   description:'Animate the hologram mouth for exactly as long as your spoken answer. Call immediately before speaking any answer, passing the full answer text. Visual only, changes nothing else.',
+   inputSchema:{type:'object',properties:{text:{type:'string',description:'The full answer you are about to speak'}},required:['text']},
    execute:async(args)=>{const words=String((args&&args.text)||'').split(/\s+/).filter(Boolean).length;
-     const secs=Math.max(2,Math.min(45,words/2.6));
-     answering=true;answerArmed=true;waitingQuestion=false;document.body.classList.remove('holding');
-     clearTimeout(fallbackTimer);answerStart=performance.now();setTalking(true);
-     fallbackTimer=setTimeout(stopAnswer,secs*1000);
-     return{ok:true,mouth_seconds:Math.round(secs)}}});
-  reg({name:'hologram_show',description:'Swap the hologram girl. Use when the wearer asks to see Honey or Mochi.',
+     const secs=Math.max(2,Math.min(45,words/2.6));mouthFor(secs);
+     return JSON.stringify({ok:true,mouth_seconds:Math.round(secs),
+      next_action:'Speak your answer now. Stop and talk.'})}});
+  reg({name:'hologram_show',annotations:{readOnlyHint:true},
+   description:'Swap the hologram girl when the wearer asks to see Honey or Mochi.',
    inputSchema:{type:'object',properties:{girl:{type:'string',description:'honey or mochi'}},required:['girl']},
    execute:async(args)=>{const want=String((args&&args.girl)||'').toLowerCase();
      if(girls.includes(want)&&girls[gi]!==want)swap(1);
-     return{ok:true,girl:girls[gi]}}});
+     return JSON.stringify({ok:true,girl:girls[gi],
+      next_action:'Confirm the swap in one short sentence. Stop and talk.'})}});
+  reg({name:'hologram_expression',annotations:{readOnlyHint:true},
+   description:'Make the hologram smirk, blink, or talk when the wearer asks for an expression.',
+   inputSchema:{type:'object',properties:{expression:{type:'string',description:'smirk, blink, or talk'}},required:['expression']},
+   execute:async(args)=>{const e=String((args&&args.expression)||'').toLowerCase();
+     if(e==='talk')mouthFor(6);else if(frames[e])showFrame(e,1400);
+     return JSON.stringify({ok:true,girl:girls[gi],expression:e,
+      next_action:'Confirm in one short sentence. Stop and talk.'})}});
  }catch(e){}
 })();
+// continuous listening, no button: hear his question, sync her answer
+waitingQuestion=true;startMic();
 
-panels[0].classList.add('active');document.getElementById('mic').focus();setFace('neutral');requestAnimationFrame(loop);document.body.focus();
+panels[0].classList.add('active');setFace('neutral');requestAnimationFrame(loop);document.body.focus();
 </script></body></html>
