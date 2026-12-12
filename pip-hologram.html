@@ -258,11 +258,12 @@ function pose(name,ms){
  const p=P[name]||P.neutral;setPose(p[0],p[1],p[2],p[3]);
  if(hasFrame(name)&&!talking){
   if(hasFrame(name+'-mid1')&&face!==name){
-   setFace(name+'-mid1');
-   setTimeout(()=>{if(mood===name&&!talking)setFace(name+'-mid2')},190);
-   setTimeout(()=>{if(mood===name&&!talking)setFace(name)},390);
+   const mids=[1,2,3,4].filter(i=>hasFrame(name+'-mid'+i));
+   mids.forEach((i,k)=>setTimeout(()=>{if(mood===name&&!talking)setFace(name+'-mid'+i)},k*150));
+   setTimeout(()=>{if(mood===name&&!talking)setFace(name)},mids.length*150);
   }else setFace(name);
  }
+ try{localStorage.setItem('holoMood',JSON.stringify({mood:name,at:Date.now(),girl:girls[gi]}))}catch(e){}
  moodTimer=setTimeout(()=>{mood='idle';setPose(0,0,0,1);if(!talking)setFace('neutral')},ms||2600);
 }
 const idleBeats=[
