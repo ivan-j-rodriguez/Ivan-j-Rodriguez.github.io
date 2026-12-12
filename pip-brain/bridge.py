@@ -6,7 +6,7 @@ POST /outbox {reply, emotion} - Pip sends reply/emotion
 GET  /outbox              - hologram polls (clears)
 POST /chat {text}         - local model fallback reply
 """
-import json, urllib.request, collections, subprocess, os, threading
+import json, urllib.request, collections
 from http.server import BaseHTTPRequestHandler, HTTPServer
 inbox, outbox = collections.deque(), collections.deque()
 PERSONA = "You are Pip (Mochi): direct, sassy, in charge, short replies, talking to Ivan."
@@ -26,7 +26,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type","application/json")
         self.send_header("Access-Control-Allow-Origin","*")
-        self.send_header("Access-Control-Allow-Headers","Content-Type")
+        self.send_header("Access-Control-Allow-Headers","Content-Type, CF-Access-Client-Id, CF-Access-Client-Secret")
+        self.send_header("Access-Control-Allow-Methods","GET, POST, OPTIONS")
         self.end_headers(); self.wfile.write(body)
     def do_OPTIONS(self): self._send({})
     def do_GET(self):
@@ -39,17 +40,6 @@ class H(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if self.path == "/inbox":
             inbox.append(data)
-            def publish():
-                try:
-                    repo = os.path.expanduser("~/ivan-j-rodriguez.github.io")
-                    with open(os.path.join(repo, "pip-brain-inbox.jsonl"), "a") as f:
-                        f.write(json.dumps(data) + "\n")
-                    subprocess.run(["git","-C",repo,"add","pip-brain-inbox.jsonl"], check=False)
-                    subprocess.run(["git","-C",repo,"commit","-m","brain inbox"], check=False)
-                    subprocess.run(["git","-C",repo,"pull","--rebase"], check=False)
-                    subprocess.run(["git","-C",repo,"push"], check=False)
-                except Exception: pass
-            threading.Thread(target=publish, daemon=True).start()
             self._send({"ok": True})
         elif self.path == "/outbox": outbox.append(data); self._send({"ok": True})
         else: self._send({"reply": brain(data.get("text","")), "emotion": "smirk"})
