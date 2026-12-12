@@ -13,8 +13,10 @@ while true; do
       echo "Publishing $URL"
       # Requires the github.io repo cloned at ~/ivan-j-rodriguez.github.io with push access
       if [ -d "$HOME/ivan-j-rodriguez.github.io" ]; then
-        cp pip-brain.json "$HOME/ivan-j-rodriguez.github.io/pip-brain.json"
-        (cd "$HOME/ivan-j-rodriguez.github.io" && git add pip-brain.json && git commit -m "brain url" && git pull --rebase && git push)
+        cp pip-brain.json /tmp/pip-brain.json
+        (cd "$HOME/ivan-j-rodriguez.github.io" && git fetch origin && git reset --hard origin/main)
+        cp /tmp/pip-brain.json "$HOME/ivan-j-rodriguez.github.io/pip-brain.json"
+        (cd "$HOME/ivan-j-rodriguez.github.io" && git add pip-brain.json && git commit -m "brain url" && git push)
       fi
     fi
   done
