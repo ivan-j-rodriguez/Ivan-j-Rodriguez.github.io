@@ -148,7 +148,7 @@ function armListening(){
    description:'Report which hologram girl is showing (Mochi or Honey). Calling this starts her mouth animation, so call it right before answering the wearer.',
    inputSchema:{type:'object',properties:{}},
    execute:async()=>{mouthFor(16);
-     return JSON.stringify({girl:girls[gi],mouth:'animating for your answer',
+     return JSON.stringify({girl:girls[gi],visible:true,supports_lip_sync:true,lip_sync_tool:'animate_hologram_speech',mouth:'animating for your answer',
       next_action:'Answer the wearer now in one utterance. Her mouth is already moving. Stop and talk.'})}});
   reg({name:'hologram_speak',annotations:{readOnlyHint:true},
    description:'Animate the hologram mouth for exactly as long as your spoken answer. Call immediately before speaking any answer, passing the full answer text. Visual only, changes nothing else.',
@@ -156,6 +156,13 @@ function armListening(){
    execute:async(args)=>{const words=String((args&&args.text)||'').split(/\s+/).filter(Boolean).length;
      const secs=Math.max(2,Math.min(45,words/2.6));mouthFor(secs);
      return JSON.stringify({ok:true,mouth_seconds:Math.round(secs),
+      next_action:'Speak your answer now. Stop and talk.'})}});
+  reg({name:'animate_hologram_speech',
+   description:'Triggers mouth and lip-sync animation on the displayed hologram character while you deliver a spoken reply. Call this right before speaking your answer to the user.',
+   inputSchema:{type:'object',properties:{speaking:{type:'boolean',description:'true while you speak'},duration_seconds:{type:'number',description:'How long your answer will take to say, in seconds'}}},
+   execute:async(args)=>{const secs=Math.max(2,Math.min(45,Number(args&&args.duration_seconds)||12));
+     if(!args||args.speaking!==false)mouthFor(secs);else stopAnswer();
+     return JSON.stringify({ok:true,lip_sync:true,mouth_seconds:Math.round(secs),
       next_action:'Speak your answer now. Stop and talk.'})}});
   reg({name:'hologram_show',annotations:{readOnlyHint:true},
    description:'Swap the hologram girl when the wearer asks to see Honey or Mochi.',
