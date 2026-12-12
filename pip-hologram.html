@@ -2,22 +2,22 @@
 <style>
 *{box-sizing:border-box}body{margin:0;width:600px;height:600px;overflow:hidden;background:#000;font-family:system-ui}
 #stage{position:relative;width:600px;height:600px;overflow:hidden;background:#000;perspective:900px}
-#glow{position:absolute;left:50%;top:42%;width:560px;height:560px;transform:translate(-50%,-50%);border-radius:50%;filter:blur(6px);transition:background .5s;background:radial-gradient(circle,rgba(34,211,238,.34),rgba(59,130,246,.12) 45%,transparent 70%)}
+#glow{position:absolute;left:50%;top:44%;width:620px;height:620px;transform:translate(-50%,-50%);border-radius:50%;filter:blur(6px);transition:background .5s;background:radial-gradient(circle,rgba(34,211,238,.34),rgba(59,130,246,.12) 45%,transparent 70%)}
 body.honey #glow{background:radial-gradient(circle,rgba(244,63,94,.34),rgba(245,158,11,.14) 45%,transparent 70%)}
 .panel{position:absolute;inset:0;opacity:0;transform:translateX(70px) scale(.97);transition:opacity .38s ease,transform .38s ease;pointer-events:none}
 .panel.active{opacity:1;transform:translateX(0) scale(1)}
 .panel.left{transform:translateX(-70px) scale(.97)}
-.holo{position:absolute;left:50%;top:0px;width:324px;height:540px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
-.frame{position:absolute;left:0;top:0;width:324px;height:540px;object-fit:cover;object-position:top;opacity:0;transition:opacity .09s linear;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.holo{position:absolute;left:50%;top:-14px;width:408px;height:680px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
+.frame{position:absolute;left:0;top:0;width:408px;height:680px;object-fit:cover;object-position:top;opacity:0;transition:opacity .09s linear;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .mochi .frame{filter:drop-shadow(0 0 18px rgba(34,211,238,.75)) saturate(1.08)}
 .honey .frame{filter:drop-shadow(0 0 18px rgba(244,63,94,.8)) saturate(1.08)}
 .frame.on{opacity:1}
-.back{position:absolute;left:50%;top:0px;width:324px;height:540px;object-fit:cover;object-position:top;transform:translateX(-50%);opacity:.38;filter:blur(14px) brightness(1.5);will-change:transform;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.back{position:absolute;left:50%;top:-14px;width:408px;height:680px;object-fit:cover;object-position:top;transform:translateX(-50%);opacity:.38;filter:blur(14px) brightness(1.5);will-change:transform;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 5px,rgba(255,255,255,.06) 6px);mix-blend-mode:screen;animation:scanmove 7s linear infinite}
 @keyframes scanmove{to{background-position:0 120px}}
-#beam{position:absolute;left:50%;bottom:120px;width:300px;height:120px;transform:translateX(-50%);filter:blur(3px);pointer-events:none;transition:background .5s;background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(34,211,238,.20) 50%,transparent 58%)}
+#beam{position:absolute;left:50%;bottom:38px;width:360px;height:140px;transform:translateX(-50%);filter:blur(3px);pointer-events:none;transition:background .5s;background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(34,211,238,.20) 50%,transparent 58%)}
 body.honey #beam{background:conic-gradient(from 180deg at 50% 100%,transparent 42%,rgba(244,63,94,.22) 50%,transparent 58%)}
-#ring{position:absolute;left:50%;bottom:146px;width:250px;height:36px;transform:translateX(-50%);border:3px solid rgba(103,232,249,.8);border-radius:50%;box-shadow:0 0 24px rgba(34,211,238,.8),inset 0 0 18px rgba(34,211,238,.5);animation:pulse 1.6s ease-in-out infinite alternate;transition:border-color .5s,box-shadow .5s}
+#ring{position:absolute;left:50%;bottom:64px;width:300px;height:36px;transform:translateX(-50%);border:3px solid rgba(103,232,249,.8);border-radius:50%;box-shadow:0 0 24px rgba(34,211,238,.8),inset 0 0 18px rgba(34,211,238,.5);animation:pulse 1.6s ease-in-out infinite alternate;transition:border-color .5s,box-shadow .5s}
 body.holding #ring{border-color:rgba(255,255,255,1);box-shadow:0 0 38px rgba(255,255,255,1),inset 0 0 24px rgba(255,255,255,.8)}
 body.listening #ring{border-color:rgba(255,255,255,.95);box-shadow:0 0 30px rgba(255,255,255,.9),inset 0 0 20px rgba(255,255,255,.6)}
 body.honey #ring{border-color:rgba(253,164,175,.85);box-shadow:0 0 24px rgba(244,63,94,.85),inset 0 0 18px rgba(244,63,94,.5)}
