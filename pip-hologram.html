@@ -67,7 +67,7 @@ function loop(now){const t=(now-t0)/1000,bob=Math.sin(t*1.35)*8,sway=Math.sin(t*
  const antsy=(mood==='nervous'||mood==='excited'||mood==='gleeful'||mood==='anticipation')?Math.abs(Math.sin(t*5.2))*-7:0;
  const ry=sway+mx*.12+poseRot,rx=Math.sin(t*.9)*1.6-my*.1;
  document.querySelectorAll('.holo').forEach(h=>h.style.transform=
-  `translateX(calc(-50% + ${mx+poseX+jx+gaze}px)) translateY(${my+bob+poseY+jy+antsy}px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${poseRot*.55}deg) scale(${poseScale})`);
+  `translateX(calc(-50% + ${mx+poseX+jx+gaze}px)) translateY(${my+bob+poseY+jy+antsy}px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${poseRot*.55}deg) scale(${poseScale*(1+Math.sin(t*1.35)*0.011)})`);
  document.querySelectorAll('.back').forEach(b=>b.style.transform=
   `translateX(calc(-50% + ${mx*1.5}px)) translateY(${my*1.4+bob*1.5}px) scale(1.04)`);
  requestAnimationFrame(loop)}
@@ -201,7 +201,7 @@ admiration:'awe',aesthetic:'awe',empathic:'worried',sexual:'romance',desire:'cra
 })();
 // continuous listening, no button: hear his question, sync her answer
 waitingQuestion=true;startMic();
-fetch('pip-brain.json?t='+Date.now()).then(r=>r.json()).then(c=>{window.__brain=c.brain}).catch(()=>{});
+fetch('pip-brain.json?t='+Date.now()).then(r=>r.json()).then(c=>{window.__brain=c.brain;window.__brainPoll=setInterval(()=>{fetch(window.__brain+'/outbox').then(r=>r.json()).then(d=>{(d.messages||[]).forEach(m=>{if(m.emotion)pose(m.emotion,4200);if(m.reply){try{const u=new SpeechSynthesisUtterance(m.reply);speechSynthesis.speak(u)}catch(e){}}})}).catch(()=>{})},4000)}).catch(()=>{});
 if(navigator.geolocation)navigator.geolocation.watchPosition(function(pos){window.__holoLoc={lat:pos.coords.latitude,lon:pos.coords.longitude}} ,function(){},{maximumAge:60000});
 
 // --- hologram filler particles across full lens, denser at sides ---
