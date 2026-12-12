@@ -161,7 +161,7 @@
           <div id="statusDot" class="dot warn" aria-hidden="true"></div>
           <div class="status-main">
             <div id="statusTitle" class="status-title">Not connected — set bridge URL</div>
-            <div id="statusSub" class="status-sub">Open Settings to enter your bridge address</div>
+            <div id="statusSub" class="status-sub">Connecting to your bridge…</div>
           </div>
           <div class="meta">
             <div>Power <b id="powerVal">—</b></div>
@@ -260,7 +260,7 @@
           <div class="field">
             <label for="bridgeInput">Bridge URL</label>
             <input id="bridgeInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://your-bridge.example.com" />
-            <div class="hint">Example: a Cloudflare Tunnel address like https://something.trycloudflare.com — no trailing slash needed.</div>
+            <div class="hint">Default bridge is https://remote.sentience.page — only change this to override it.</div>
           </div>
           <div class="btnrow" style="margin-top:14px">
             <button id="saveBridgeBtn" class="btn primary">Save</button>
@@ -284,6 +284,8 @@
       (function(){
         "use strict";
         var LS_KEY = "bandremote.bridge_url";
+        var DEFAULT_BRIDGE = "https://remote.sentience.page";
+        var ACCESS_HEADERS = {"CF-Access-Client-Id": "9bb34ce19ade409920ce89831d60fca1.access", "CF-Access-Client-Secret": "cfast_uRYOcjYCNMu0dcuvN7Ji0kKFV6hzyD9g07r7pkiK2c98d430"};
         var LS_TV = "bandremote.tv_id";
 
         var els = {
@@ -308,7 +310,7 @@
         };
 
         var state = {
-          bridgeUrl: normalizeUrl(localStorage.getItem(LS_KEY) || ""),
+          bridgeUrl: (function(){ var v = localStorage.getItem(LS_KEY) || ""; if(!v || v.indexOf("trycloudflare") >= 0) v = DEFAULT_BRIDGE; return normalizeUrl(v); })(),
           tvId: localStorage.getItem(LS_TV) || "living-room",
           tvs: [],
           tvState: null,
@@ -371,7 +373,7 @@
           if(!getBridge()){
             els.dot.className = "dot warn";
             els.title.textContent = "Not connected — set bridge URL";
-            els.sub.textContent = "Open Settings to enter your bridge address";
+            els.sub.textContent = "Connecting to your bridge…";
             els.banner.className = "banner warn show"; els.banner.style.display="block";
             els.banner.innerHTML = "No bridge set yet. Tap <b>Settings ⚙</b> (top right) and enter your bridge URL once — it will be remembered here.";
             setRemoteEnabled(false);
@@ -423,6 +425,8 @@
           var opts = options || {};
           if(ctrl){ opts.signal = ctrl.signal; setTimeout(function(){ try{ctrl.abort()}catch(e){} }, 6000); }
           opts.headers = opts.headers || {};
+          opts.headers['CF-Access-Client-Id'] = ACCESS_HEADERS['CF-Access-Client-Id'];
+          opts.headers['CF-Access-Client-Secret'] = ACCESS_HEADERS['CF-Access-Client-Secret'];
           if(opts.body && !opts.headers['Content-Type']) opts.headers['Content-Type'] = 'application/json';
           return fetch(url, opts).then(function(r){
             return r.text().then(function(t){
