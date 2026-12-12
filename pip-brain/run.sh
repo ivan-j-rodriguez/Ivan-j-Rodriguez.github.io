@@ -18,5 +18,5 @@ while true; do
       fi
     fi
   done
-  sleep 5
+  sleep 120
 done
