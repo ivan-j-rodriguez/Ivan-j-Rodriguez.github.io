@@ -559,7 +559,7 @@
               refreshState();
               // refresh tv list occasionally via health check every poll is cheap enough
               // keep it simple: full refresh every 3rd poll handled by refreshState fallback
-            }, 10000);
+            }, 5000);
           }
         }
 
@@ -688,8 +688,41 @@
         // initial focus for band navigation
         setTimeout(focusFirstRemote, 100);
         document.addEventListener('visibilitychange', function(){
-          if(!document.hidden && getBridge()) refreshState();
+          if(!document.hidden){ requestWakeLock(); if(getBridge()) refreshState(); }
         });
+
+        /* Persistence (Ivan, Dec 12 2026): the remote stays open until
+           dismissed manually. There is no auto-hide in this page — the
+           ~8s disappearance is the glasses web-app container idling the
+           display. Counter it with every keep-alive a web app has:
+           Wake Lock, a 2s invisible DOM tick, and focus retention. */
+        var wakeLock = null;
+        function requestWakeLock(){
+          try{
+            if(navigator.wakeLock && navigator.wakeLock.request){
+              navigator.wakeLock.request('screen').then(function(wl){
+                wakeLock = wl;
+                wl.addEventListener('release', function(){ wakeLock = null; });
+              }).catch(function(){});
+            }
+          }catch(e){}
+        }
+        requestWakeLock();
+        var keepAliveDot = document.createElement('div');
+        keepAliveDot.setAttribute('aria-hidden','true');
+        keepAliveDot.style.cssText = 'position:fixed;width:2px;height:2px;left:0;bottom:0;opacity:0.01;pointer-events:none;background:#fff';
+        document.body.appendChild(keepAliveDot);
+        var keepAliveTick = 0;
+        setInterval(function(){
+          keepAliveTick++;
+          // invisible mutation: counts as activity, never flickers
+          keepAliveDot.style.transform = 'translateX(' + (keepAliveTick % 2) + 'px)';
+          if(!wakeLock) requestWakeLock();
+          // if focus was lost to the container, take it back so band
+          // navigation keeps working without a re-open
+          var ae = document.activeElement;
+          if(!ae || ae === document.body){ focusFirstRemote(); }
+        }, 2000);
       })();
     </script>
   </body>
