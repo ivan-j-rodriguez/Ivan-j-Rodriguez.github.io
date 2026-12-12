@@ -40,9 +40,11 @@ setTimeout(blink,1400);
 function smirk(){if(!talking&&Math.random()<.7){setFace('smirk');setTimeout(()=>setFace(talking?'talk':'neutral'),1700)}
  setTimeout(smirk,9000+Math.random()*9000)}
 setTimeout(smirk,6500);
-let talkTimer=null;
+let talkTimer=null,answerStart=0;
 function talkFace(){if(!talking)return;
- if(Math.random()<.16){setFace('neutral');talkTimer=setTimeout(talkFace,260+Math.random()*420);return}
+ const elapsed=answerStart?performance.now()-answerStart:0;
+ const pauseP=elapsed>9000?.42:.16, pauseLen=elapsed>9000?520+Math.random()*700:260+Math.random()*420;
+ if(Math.random()<pauseP){setFace('neutral');talkTimer=setTimeout(talkFace,pauseLen);return}
  setFace(Math.random()<.68?'talk':'neutral');talkTimer=setTimeout(talkFace,95+Math.random()*165)}
 function setTalking(v){talking=v;clearTimeout(talkTimer);if(v)talkFace();else setFace('neutral')}
 addEventListener('keydown',e=>{
@@ -62,23 +64,23 @@ function loop(now){const t=(now-t0)/1000,bob=Math.sin(t*1.35)*8,sway=Math.sin(t*
   `translateX(calc(-50% + ${mx*1.5}px)) translateY(${my*1.4+bob*1.5}px) scale(1.04)`);
  requestAnimationFrame(loop)}
 // --- hold pinch to talk to Meta; on release, mouth moves while she answers ---
-let holding=false,releaseAt=0,answerArmed=false,answering=false,micLive=false,noiseFloor=0.006,lastLoud=0,lastMouth=0,fallbackTimer=null;
+let holding=false,releaseAt=0,pressAt=0,wasAnswering=false,answerArmed=false,answering=false,micLive=false,noiseFloor=0.006,lastLoud=0,lastMouth=0,fallbackTimer=null;
 function stopAnswer(){answering=false;answerArmed=false;clearTimeout(fallbackTimer);setTalking(false);setFace('neutral')}
 function startAnswerFallback(){
  // no usable mic signal: speech-like bursts for a typical answer length
  if(answering)return;answering=true;setTalking(true);
- fallbackTimer=setTimeout(stopAnswer,22000);
+ fallbackTimer=setTimeout(stopAnswer,16000);answerStart=performance.now();
 }
-function onRelease(){
+function onRelease(){if(wasAnswering&&performance.now()-pressAt<420){holding=false;document.body.classList.remove('holding');wasAnswering=false;stopAnswer();return}wasAnswering=false;
  holding=false;document.body.classList.remove('holding');
- releaseAt=performance.now();answerArmed=true;answering=false;lastLoud=0;
+ startMic();releaseAt=performance.now();answerArmed=true;answering=false;lastLoud=0;
  clearTimeout(fallbackTimer);
  // give her a beat to start; mic sync takes over if it hears her,
  // otherwise fall back to burst animation so the mouth still moves
  fallbackTimer=setTimeout(()=>{if(answerArmed&&!answering)startAnswerFallback()},micLive?4500:900);
 }
 function onHold(){
- if(holding)return;holding=true;document.body.classList.add('holding');
+ if(holding)return;holding=true;pressAt=performance.now();wasAnswering=answering||talking;document.body.classList.add('holding');
  stopAnswer();setFace('neutral');startMic();
 }
 async function startMic(){
@@ -86,7 +88,7 @@ async function startMic(){
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
-  const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();
+  if(ctx.resume)ctx.resume();const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();
   an.fftSize=1024;an.smoothingTimeConstant=0.55;src.connect(an);
   micLive=true;document.body.classList.add('listening');
   const buf=new Uint8Array(an.fftSize);
