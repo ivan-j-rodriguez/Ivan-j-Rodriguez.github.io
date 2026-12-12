@@ -8,7 +8,7 @@ body.honey #glow{background:radial-gradient(circle,rgba(244,63,94,.34),rgba(245,
 .panel.active{opacity:1;transform:translateX(0) scale(1)}
 .panel.left{transform:translateX(-70px) scale(.97)}
 .holo{position:absolute;left:50%;top:-14px;width:408px;height:680px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
-.frame{position:absolute;left:0;top:0;width:408px;height:680px;object-fit:cover;object-position:top;opacity:0;transition:opacity .09s linear;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.frame{position:absolute;left:0;top:0;width:408px;height:680px;object-fit:cover;object-position:top;opacity:0;transition:opacity .42s ease-in-out;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .mochi .frame{filter:drop-shadow(0 0 18px rgba(34,211,238,.75)) saturate(1.08)}
 .honey .frame{filter:drop-shadow(0 0 18px rgba(244,63,94,.8)) saturate(1.08)}
 .frame.on{opacity:1}
@@ -62,7 +62,7 @@ addEventListener('mousemove',e=>{mx=(e.clientX/innerWidth-.5)*-34;my=(e.clientY/
 function loop(now){const t=(now-t0)/1000,bob=Math.sin(t*1.35)*8,sway=Math.sin(t*.62)*4;
  poseX+=(poseTX-poseX)*.045;poseY+=(poseTY-poseY)*.045;poseRot+=(poseTRot-poseRot)*.045;poseScale+=(poseTScale-poseScale)*.045;
  const jit=(mood==='nervous'||mood==='worried'||mood==='fear')?2.6:(mood==='excited'||mood==='gleeful'||mood==='anticipation')?1.8:0;
- const jx=jit?(Math.random()-.5)*jit*2:0, jy=jit?(Math.random()-.5)*jit*1.4:0;
+ const jx=jit?Math.sin(t*13.7)*jit+Math.sin(t*7.3)*jit*.6:0, jy=jit?Math.cos(t*11.1)*jit*.7:0;
  const gaze=(mood==='nervous'||mood==='worried'||mood==='indifferent'||mood==='jealous')?Math.sin(t*1.9)*26:0;
  const antsy=(mood==='nervous'||mood==='excited'||mood==='gleeful'||mood==='anticipation')?Math.abs(Math.sin(t*5.2))*-7:0;
  const ry=sway+mx*.12+poseRot,rx=Math.sin(t*.9)*1.6-my*.1;
