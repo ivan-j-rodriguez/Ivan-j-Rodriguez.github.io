@@ -9,7 +9,7 @@ body.vex #glow{background:radial-gradient(circle,rgba(226,232,240,.36),rgba(148,
 .panel.active{opacity:1;transform:translateX(0) scale(1)}
 .panel.left{transform:translateX(-70px) scale(.97)}
 .holo{position:absolute;left:50%;top:-14px;width:408px;height:680px;transform:translateX(-50%);transform-style:preserve-3d;will-change:transform}
-.frame{position:absolute;left:0;top:0;width:408px;height:680px;object-fit:cover;object-position:top;opacity:0;transition:opacity .42s ease-in-out;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
+.frame{position:absolute;left:0;top:0;width:408px;height:680px;object-fit:cover;object-position:top;opacity:0;transition:opacity .18s ease-in-out;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%);mask-image:linear-gradient(to bottom,#000 80%,transparent 99%)}
 .mochi .frame{filter:drop-shadow(0 0 18px rgba(34,211,238,.75)) saturate(1.08)}
 .honey .frame{filter:drop-shadow(0 0 18px rgba(244,63,94,.8)) saturate(1.08)}
 .vex .frame{filter:drop-shadow(0 0 18px rgba(226,232,240,.85)) saturate(1.05)}
@@ -36,10 +36,20 @@ body.vex #ring{border-color:rgba(241,245,249,.9);box-shadow:0 0 24px rgba(203,21
 <script>
 const girls=['mochi','honey','vex'];let gi=0,face='neutral',talking=false,t0=performance.now(),mx=0,my=0;
 const panels=girls.map(g=>document.getElementById('panel-'+g));
+// Two crossfade layers per panel; frames decode on demand (702 data URIs stay as strings, not 702 decoded imgs).
+const layers=[],curLayer=[0,0,0],layerFace=['','',''];
 girls.forEach((g,i)=>{const fr=(window.__FRAMES||{})[g]||{};const holo=panels[i].querySelector('.holo');
  panels[i].querySelector('.back').src=fr.neutral||'';
- for(const k in fr){const im=document.createElement('img');im.className='frame';im.dataset.face=k;im.alt='';im.src=fr[k];holo.appendChild(im)}});
-function setFace(n){face=n;panels.forEach(p=>p.querySelectorAll('.frame').forEach(f=>f.classList.toggle('on',f.dataset.face===n)))}
+ layers[i]=[0,1].map(()=>{const im=document.createElement('img');im.className='frame';im.alt='';holo.appendChild(im);return im});
+ ['neutral','blink','talk','smirk'].forEach(k=>{if(fr[k]){const p=new Image();p.src=fr[k]}})});
+function setFace(n){face=n;girls.forEach((g,i)=>{const fr=(window.__FRAMES||{})[g]||{};
+ if(!fr[n]||layerFace[i]===n)return;
+ const nxt=1-curLayer[i];layers[i][nxt].src=fr[n];
+ layers[i][nxt].classList.add('on');layers[i][curLayer[i]].classList.remove('on');
+ curLayer[i]=nxt;layerFace[i]=n})}
+function preloadFold(name){const fr=(window.__FRAMES||{})[girls[gi]]||{};
+ [1,2,3,4,5,6].forEach(k=>{const key=name+'-mid'+k;if(fr[key]){const p=new Image();p.src=fr[key]}});
+ if(fr[name]){const p=new Image();p.src=fr[name]}}
 function swap(dir){panels[gi].classList.remove('active');panels[gi].classList.toggle('left',dir<0);
  gi=(gi+dir+girls.length)%girls.length;
  panels[gi].classList.remove('left');panels[gi].classList.add('active');
@@ -298,7 +308,7 @@ function contextBias(name){
 }
 // --- personality engine: moods, poses, idle life ---
 let poseX=0,poseY=0,poseRot=0,poseScale=1,poseTX=0,poseTY=0,poseTRot=0,poseTScale=1,mood='idle',moodTimer=null;
-function hasFrame(n){return !!panels[gi].querySelector('.frame[data-face="'+n+'"]')}
+function hasFrame(n){return !!(((window.__FRAMES||{})[girls[gi]]||{})[n])}
 function setPose(x,y,rot,scale){poseTX=x;poseTY=y;poseTRot=rot;poseTScale=scale}
 function pose(name,ms,persist){
  mood=name;clearTimeout(moodTimer);
@@ -309,16 +319,17 @@ function pose(name,ms,persist){
  const p=P[name]||P.neutral;setPose(p[0],p[1],p[2],p[3]);
  if(hasFrame(name)&&!talking){
   if(hasFrame(name+'-mid1')&&face!==name){
-   const mids=[1,2,3,4].filter(i=>hasFrame(name+'-mid'+i));
-   mids.forEach((i,k)=>setTimeout(()=>{if(mood===name&&!talking)setFace(name+'-mid'+i)},k*150));
-   setTimeout(()=>{if(mood===name&&!talking)setFace(name)},mids.length*150);
+   preloadFold(name);
+   const mids=[1,2,3,4,5,6].filter(i=>hasFrame(name+'-mid'+i));
+   mids.forEach((i,k)=>setTimeout(()=>{if(mood===name&&!talking)setFace(name+'-mid'+i)},60+k*120));
+   setTimeout(()=>{if(mood===name&&!talking)setFace(name)},60+mids.length*120);
   }else setFace(name);
  }
  if(persist)try{const mm=JSON.parse(localStorage.getItem('holoMood')||'{}');
   const rec=(mm&&mm.girl)?{}:mm;rec[girls[gi]]={mood:name,at:Date.now()};
   localStorage.setItem('holoMood',JSON.stringify(rec))}catch(e){}
  addFeeling(girls[gi],name,persist?0.55:0.12);
- const ap=panels[gi];ap.classList.add('warp');setTimeout(()=>ap.classList.remove('warp'),460);
+ const ap=panels[gi];ap.classList.add('warp');setTimeout(()=>ap.classList.remove('warp'),820);
  moodTimer=setTimeout(()=>{mood='idle';setPose(0,0,0,1);if(!talking)setFace('neutral')},ms||2600);
 }
 const idleBeats=[
