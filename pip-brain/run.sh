@@ -14,7 +14,7 @@ while true; do
       # Requires the github.io repo cloned at ~/ivan-j-rodriguez.github.io with push access
       if [ -d "$HOME/ivan-j-rodriguez.github.io" ]; then
         cp pip-brain.json "$HOME/ivan-j-rodriguez.github.io/pip-brain.json"
-        (cd "$HOME/ivan-j-rodriguez.github.io" && git add pip-brain.json && git commit -m "brain url" && git push)
+        (cd "$HOME/ivan-j-rodriguez.github.io" && git add pip-brain.json && git commit -m "brain url" && git pull --rebase && git push)
       fi
     fi
   done
