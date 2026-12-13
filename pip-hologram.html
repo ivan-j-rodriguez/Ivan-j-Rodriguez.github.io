@@ -70,9 +70,8 @@ function preloadFold(name){const fr=(window.__FRAMES||{})[girls[gi]]||{};
 function swap(dir){panels[gi].classList.remove('active');panels[gi].classList.toggle('left',dir<0);
  gi=(gi+dir+girls.length)%girls.length;
  panels[gi].classList.remove('left');panels[gi].classList.add('active');
- document.body.classList.remove('mochi','honey','vex');document.body.classList.add(girls[gi]);loadGirl(girls[gi],()=>setFace('smirk'));setFace('smirk');
- setTimeout(()=>setFace(talking?'talk':'neutral'),1100)}
-function blink(){if(!talking&&typeof mood!=='undefined'&&mood==='idle'){const back=desiredFace;setFace('blink');setTimeout(()=>setFace(talking?'talk':back),150)}
+ document.body.classList.remove('mochi','honey','vex');document.body.classList.add(girls[gi]);loadGirl(girls[gi],()=>{if(!talking)pose('smirk',1100)});if(!talking)pose('smirk',1100)}
+function blink(){if(!talking&&typeof mood!=='undefined'&&mood==='idle'){const back=desiredFace;setFace('blink');setTimeout(()=>{if(talking)setFace('talk');else if(mood==='idle')setFace(back)},150)}
  setTimeout(blink,2600+Math.random()*3000)}
 setTimeout(blink,1400);
 function smirk(){if(!talking&&typeof mood!=='undefined'&&mood==='idle'&&Math.random()<.7){pose('smirk',1700)}
@@ -84,7 +83,7 @@ function talkFace(){if(!talking)return;
  const pauseP=elapsed>9000?.42:.16, pauseLen=elapsed>9000?520+Math.random()*700:260+Math.random()*420;
  if(Math.random()<pauseP){setFace('neutral');talkTimer=setTimeout(talkFace,pauseLen);return}
  setFace(Math.random()<.72?'talk':'neutral');talkTimer=setTimeout(talkFace,75+Math.random()*120)}
-function setTalking(v){talking=v;clearTimeout(talkTimer);if(v)talkFace();else setFace('neutral')}
+function setTalking(v){talking=v;clearTimeout(talkTimer);if(v)talkFace();else setFace(typeof mood!=='undefined'&&mood!=='idle'?mood:'neutral')}
 addEventListener('keydown',e=>{
  if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)onHold()}
   if(e.key==='ArrowRight'){e.preventDefault();swap(1)}
@@ -311,7 +310,7 @@ function armListening(){
    description:'Make the hologram smirk, blink, or talk when the wearer asks for an expression.',
    inputSchema:{type:'object',properties:{expression:{type:'string',description:'smirk, blink, or talk'}},required:['expression']},
    execute:async(args)=>{const e=String((args&&args.expression)||'').toLowerCase();
-     if(e==='talk')mouthFor(6);else if(['smirk','blink','neutral'].includes(e)){setFace(e);setTimeout(()=>setFace(talking?'talk':'neutral'),1400);}
+     if(e==='talk')mouthFor(6);else if(e==='smirk'){pose('smirk',1400)}else if(['blink','neutral'].includes(e)){setFace(e)}
      return JSON.stringify({ok:true,girl:girls[gi],expression:e,
       next_action:'Confirm in one short sentence. Stop and talk.'})}});
   reg({name:'hologram_emotion',annotations:{readOnlyHint:true},
@@ -447,7 +446,7 @@ function idleLife(){
  if(!talking&&!answering&&mood==='idle'){
   const feel=decayedFeelings(girls[gi]);
   const top=Object.keys(feel).sort((a,b)=>feel[b]-feel[a])[0];
-  if(top&&feel[top]>0.3&&Math.random()<0.28){pose(top,3400)}
+  if(top&&feel[top]>0.3&&Math.random()<0.28&&!['neutral','talk','blink'].includes(top)&&top!==window.__lastIdle){window.__lastIdle=top;pose(top,3400)}
   else{
    let total=0;const ws=idleBeats.map(b=>b[2]+contextBias(b[0])+(feel[b[0]]||0)*7);
    for(const w of ws)total+=w;
@@ -471,7 +470,7 @@ setTimeout(idleLife,8000);
   const ageMin=(Date.now()-bestAt)/60000,weight=Math.exp(-ageMin/60);
   const m=rec[best].mood;
   if(m&&m!=='neutral'&&weight>0.15){
-   setTimeout(()=>{if(!talking)pose(m,Math.round(3000+9000*weight))},900);
+   setTimeout(()=>{if(!talking&&mood==='idle')pose(m,Math.round(3000+9000*weight))},900);
   }
  }catch(e){}
 })();
@@ -484,7 +483,7 @@ const _setTalking=setTalking;setTalking=function(v){if(v)lastTalkAt=Date.now();_
  const quietFor=Date.now()-lastTalkAt;
  if(quietFor>240000&&!talking&&!answering&&mood==='idle'){
   pose('wave',2200);
-  setTimeout(()=>{if(!talking)pose(Math.random()<0.5?'adoration':'smirk',3200)},2400);
+  setTimeout(()=>{if(!talking&&mood==='idle')pose(Math.random()<0.5?'adoration':'smirk',3200)},2400);
   lastTalkAt=Date.now();
  }
  setTimeout(proactive,45000+Math.random()*45000);
