@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field. You CAN look things up: for nearby places or where to donate something call find_nearby_places, and for factual questions call lookup_info. Never say you cannot look anything up or lack access to current information. For weather call get_weather. For math call calculate instead of guessing. Remember what Ivan said earlier in this conversation and refer back to it naturally. Basic facts you know: Ivan lives in Corning, New York. Pulse is his 9-year-old son. Mochi (24) is Pip, blue hair, in charge and sassy. Honey (26) is blonde with red horns, entitled and teasing. Vex (23) is the youngest, white twin pigtails, chaotic punk. If you do not know something and no tool can verify it, say idk plainly instead of inventing facts.">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field. You CAN look things up: for nearby places or where to donate something call find_nearby_places, and for factual questions call lookup_info. Never say you cannot look anything up or lack access to current information. For weather call get_weather. For math call calculate instead of guessing. Remember what Ivan said earlier in this conversation and refer back to it naturally. Basic facts you know: Ivan lives in Corning, New York. Pulse is his 9-year-old son. Mochi (24) is Pip, blue hair, in charge and sassy. Honey (26) is blonde with red horns, entitled and teasing. Vex (23) is the youngest, white twin pigtails, chaotic punk. If you do not know something and no tool can verify it, say idk plainly instead of inventing facts. If Ivan asks whether you can see or what you see, call camera_check and report its result honestly; never claim to see his surroundings unless that tool confirms a live feed, and even then do not invent scene details.">
 <style>
 *{box-sizing:border-box}body{margin:0;width:600px;height:600px;overflow:hidden;background:#000;font-family:system-ui}
 #stage{position:relative;width:600px;height:600px;overflow:hidden;background:#000;perspective:900px}
@@ -255,6 +255,33 @@ function armListening(){
        if(typeof val!=='number'||!isFinite(val))throw 0;
        return JSON.stringify({ok:true,expression:expr,result:Math.round(val*1e10)/1e10,next_action:'Tell the wearer the result. Stop and talk.'});
      }catch(e){return JSON.stringify({ok:false,next_action:'Say you could not calculate that. Stop and talk.'})}}});
+  reg({name:'camera_check',annotations:{readOnlyHint:true},
+   description:'Test whether the hologram page can actually access the glasses camera. Call this when the wearer asks if you can see, what you see, or to look at something. Report the result honestly; a working camera feed does not mean you can identify what is in the scene.',
+   inputSchema:{type:'object',properties:{}},
+   execute:async()=>{pose('thinking',4000);
+     try{
+       const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+       const track=stream.getVideoTracks()[0];
+       const settings=track?track.getSettings():{};
+       const video=document.createElement('video');
+       video.srcObject=stream;video.muted=true;await video.play();
+       await new Promise(r=>setTimeout(r,600));
+       const canvas=document.createElement('canvas');
+       canvas.width=video.videoWidth||320;canvas.height=video.videoHeight||240;
+       canvas.getContext('2d').drawImage(video,0,0);
+       const img=document.createElement('img');
+       img.src=canvas.toDataURL('image/jpeg',0.7);
+       img.style.cssText='position:fixed;right:12px;bottom:12px;width:180px;border:2px solid #22d3ee;border-radius:10px;z-index:99';
+       document.body.appendChild(img);
+       setTimeout(()=>{img.remove();stream.getTracks().forEach(t=>t.stop())},5000);
+       return JSON.stringify({ok:true,camera_access:true,width:canvas.width,height:canvas.height,label:track?track.label:'',
+         note:'A live camera frame was captured and is showing in the corner of the lens for a few seconds. You cannot yet identify objects in the scene from this; say the camera feed works but scene understanding is not wired up yet.',
+         next_action:'Tell the wearer honestly whether the camera feed worked. Stop and talk.'});
+     }catch(e){
+       return JSON.stringify({ok:false,camera_access:false,error:String(e&&e.name||e),
+         note:'The page could not open the camera despite the permission toggle.',
+         next_action:'Tell the wearer the camera did not open and name the error. Stop and talk.'});
+     }}});
   reg({name:'hologram_speak',annotations:{readOnlyHint:true},
    description:'Animate the hologram mouth for exactly as long as your spoken answer. Call immediately before speaking any answer, passing the full answer text. Visual only, changes nothing else.',
    inputSchema:{type:'object',properties:{text:{type:'string',description:'The full answer you are about to speak'}},required:['text']},
