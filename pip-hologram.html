@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field.">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field. You CAN look things up: for nearby places or where to donate something call find_nearby_places, and for factual questions call lookup_info. Never say you cannot look anything up or lack access to current information.">
 <style>
 *{box-sizing:border-box}body{margin:0;width:600px;height:600px;overflow:hidden;background:#000;font-family:system-ui}
 #stage{position:relative;width:600px;height:600px;overflow:hidden;background:#000;perspective:900px}
@@ -192,6 +192,45 @@ function armListening(){
    execute:async()=>{const d=new Date();
      return JSON.stringify({current_time:d.toLocaleTimeString(),current_date:d.toLocaleDateString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,iso:d.toISOString(),
       next_action:'Tell the wearer the current_time exactly as returned. Stop and talk.'})}});
+  reg({name:'find_nearby_places',annotations:{readOnlyHint:true},
+   description:'Find real places near the wearer: libraries, shops, donation spots, restaurants, services. Call this whenever he asks where near him he can do something, including donating books. Never say you cannot look places up.',
+   inputSchema:{type:'object',properties:{query:{type:'string',description:'What he is looking for, e.g. donate books, library, coffee, pharmacy'}},required:['query']},
+   execute:async(args)=>{pose('thinking',4000);
+     const q=String((args&&args.query)||'').toLowerCase();
+     const loc=window.__holoLoc||{lat:42.142,lon:-77.054};
+     let terms=[q];
+     if(/donat/.test(q)&&/book/.test(q))terms=['library','charity shop','thrift store'];
+     else if(/donat/.test(q))terms=['charity shop','thrift store','donation center'];
+     const seen={},out=[];
+     for(const term of terms){
+       try{
+         const vb=(loc.lon-0.25)+','+(loc.lat+0.18)+','+(loc.lon+0.25)+','+(loc.lat-0.18);
+         const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&bounded=1&viewbox='+vb+'&q='+encodeURIComponent(term);
+         const r=await fetch(url,{headers:{'Accept':'application/json'}});
+         const data=await r.json();
+         (data||[]).forEach(p=>{if(!p.name||seen[p.name])return;seen[p.name]=1;
+           const dLat=(parseFloat(p.lat)-loc.lat)*69,dLon=(parseFloat(p.lon)-loc.lon)*51;
+           const miles=Math.sqrt(dLat*dLat+dLon*dLon);
+           out.push({name:p.name,address:p.display_name,distance_miles:Math.round(miles*10)/10,kind:p.type||term})});
+       }catch(e){}
+     }
+     out.sort((a,b)=>a.distance_miles-b.distance_miles);
+     const top=out.slice(0,5);
+     return JSON.stringify({ok:top.length>0,near:'Corning, NY area',places:top,
+       note:/donat/.test(q)&&/book/.test(q)?'Libraries commonly accept book donations for Friends book sales; the Southeast Steuben County Library in Corning has a book donation drop at the east end of its building by the Pearl Street staff parking lot. Suggest calling ahead for large donations.':'',
+       next_action:top.length?'Tell the wearer the closest places by name, distance, and address. Stop and talk.':'Say the lookup came back empty and suggest a broader search. Stop and talk.'})}});
+  reg({name:'lookup_info',annotations:{readOnlyHint:true},
+   description:'Look up factual information on the web (Wikipedia) when the wearer asks a factual question you are unsure of. Never say you cannot look anything up.',
+   inputSchema:{type:'object',properties:{query:{type:'string',description:'The topic or question to look up'}},required:['query']},
+   execute:async(args)=>{pose('thinking',4000);
+     const q=String((args&&args.query)||'');
+     try{
+       const url='https://en.wikipedia.org/w/api.php?action=opensearch&limit=3&namespace=0&format=json&origin=*&search='+encodeURIComponent(q);
+       const r=await fetch(url);const data=await r.json();
+       const results=(data[1]||[]).map((t,i)=>({title:t,summary:(data[2]||[])[i]||'',url:(data[3]||[])[i]||''}));
+       return JSON.stringify({ok:results.length>0,results:results,
+         next_action:results.length?'Answer the wearer using these results in your own words. Stop and talk.':'Say the lookup found nothing on that. Stop and talk.'});
+     }catch(e){return JSON.stringify({ok:false,results:[],next_action:'Say the lookup failed just now. Stop and talk.'})}}});
   reg({name:'hologram_speak',annotations:{readOnlyHint:true},
    description:'Animate the hologram mouth for exactly as long as your spoken answer. Call immediately before speaking any answer, passing the full answer text. Visual only, changes nothing else.',
    inputSchema:{type:'object',properties:{text:{type:'string',description:'The full answer you are about to speak'}},required:['text']},
