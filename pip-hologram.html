@@ -54,11 +54,16 @@ function loadGirl(g,cb){if(girlLoaded[g]){if(cb)cb();return}
  sc.onerror=()=>{girlLoading[g]=null;setTimeout(()=>loadGirl(g,cb),3000)};
  document.head.appendChild(sc)}
 loadGirl('mochi',()=>loadGirl('honey',()=>loadGirl('vex')));
-function setFace(n){face=n;girls.forEach((g,i)=>{const fr=(window.__FRAMES||{})[g]||{};
+const faceReq=[0,0,0];let desiredFace='neutral';
+function setFace(n){face=n;desiredFace=n;girls.forEach((g,i)=>{const fr=(window.__FRAMES||{})[g]||{};
  if(!fr[n]||layerFace[i]===n)return;
- const nxt=1-curLayer[i];layers[i][nxt].src=fr[n];
- layers[i][nxt].classList.add('on');layers[i][curLayer[i]].classList.remove('on');
- curLayer[i]=nxt;layerFace[i]=n})}
+ const req=++faceReq[i];const nxt=1-curLayer[i];const img=layers[i][nxt];
+ const show=()=>{if(faceReq[i]!==req||layerFace[i]===n)return;
+  img.classList.add('on');layers[i][curLayer[i]].classList.remove('on');
+  curLayer[i]=nxt;layerFace[i]=n};
+ img.onload=show;img.onerror=()=>{};
+ if(img.src===fr[n]&&img.complete&&img.naturalWidth)show();else img.src=fr[n];
+ if(img.decode)img.decode().then(show).catch(()=>{})})}
 function preloadFold(name){const fr=(window.__FRAMES||{})[girls[gi]]||{};
  [1,2,3,4,5,6].forEach(k=>{const key=name+'-mid'+k;if(fr[key]){const p=new Image();p.src=fr[key]}});
  if(fr[name]){const p=new Image();p.src=fr[name]}}
@@ -67,12 +72,11 @@ function swap(dir){panels[gi].classList.remove('active');panels[gi].classList.to
  panels[gi].classList.remove('left');panels[gi].classList.add('active');
  document.body.classList.remove('mochi','honey','vex');document.body.classList.add(girls[gi]);loadGirl(girls[gi],()=>setFace('smirk'));setFace('smirk');
  setTimeout(()=>setFace(talking?'talk':'neutral'),1100)}
-function blink(){if(!talking){setFace('blink');setTimeout(()=>setFace(talking?'talk':'neutral'),150);
- if(Math.random()<.25)setTimeout(()=>{setFace('blink');setTimeout(()=>setFace('neutral'),130)},330)}
- setTimeout(blink,2200+Math.random()*2600)}
+function blink(){if(!talking&&typeof mood!=='undefined'&&mood==='idle'){const back=desiredFace;setFace('blink');setTimeout(()=>setFace(talking?'talk':back),150)}
+ setTimeout(blink,2600+Math.random()*3000)}
 setTimeout(blink,1400);
-function smirk(){if(!talking&&Math.random()<.7){setFace('smirk');setTimeout(()=>setFace(talking?'talk':'neutral'),1700)}
- setTimeout(smirk,9000+Math.random()*9000)}
+function smirk(){if(!talking&&typeof mood!=='undefined'&&mood==='idle'&&Math.random()<.7){pose('smirk',1700)}
+ setTimeout(smirk,11000+Math.random()*10000)}
 setTimeout(smirk,6500);
 let talkTimer=null,answerStart=0;
 function talkFace(){if(!talking)return;
@@ -413,6 +417,7 @@ let poseX=0,poseY=0,poseRot=0,poseScale=1,poseTX=0,poseTY=0,poseTRot=0,poseTScal
 function hasFrame(n){return !!(((window.__FRAMES||{})[girls[gi]]||{})[n])}
 function setPose(x,y,rot,scale){poseTX=x;poseTY=y;poseTRot=rot;poseTScale=scale}
 function pose(name,ms,persist){
+ if(name==='sleepy')name='yawn';
  mood=name;clearTimeout(moodTimer);
  const P={thinking:[14,-6,4,1.02],excited:[0,-16,0,1.05],yawn:[-10,8,-5,0.98],
   lounge:[-34,26,-9,0.96],pout:[18,4,5,1.0],laugh:[0,-10,-3,1.03],
@@ -437,7 +442,7 @@ function pose(name,ms,persist){
 const idleBeats=[
  ['thinking',3200,3],['smirk',2200,3],['yawn',3000,2],['lounge',7000,3],
  ['excited',2400,2],['pout',2800,2],['sleepy',6000,2],['wave',2200,1],
- ['laugh',2400,2],['surprised',1800,1],['huffing',2600,2],['gleeful',2600,2],['angry',2400,1],['sad',3600,1],['jealous',3000,2],['worried',3400,2],['indifferent',4200,2],['nervous',3800,2],['fear',2200,1],['disgust',2400,1],['awe',3400,2],['boredom',5200,2],['confusion',3000,2],['adoration',3600,3],['calm',6000,3],['anticipation',3000,2],['relief',3400,2],['nostalgia',4200,2],['romance',3800,3],['craving',3000,2],['horror',2000,1],['awkward',3000,2],['pride',3000,2],['embarrassed',3200,2],['neutral',4000,4]];
+ ['laugh',2400,2],['surprised',1800,1],['huffing',2600,2],['gleeful',2600,2],['sad',3600,1],['jealous',3000,2],['worried',3400,2],['indifferent',4200,2],['nervous',3800,2],['awe',3400,2],['boredom',5200,2],['confusion',3000,2],['adoration',3600,3],['calm',6000,3],['anticipation',3000,2],['relief',3400,2],['nostalgia',4200,2],['romance',3800,3],['awkward',3000,2],['pride',3000,2],['embarrassed',3200,2],['neutral',4000,4]];
 function idleLife(){
  if(!talking&&!answering&&mood==='idle'){
   const feel=decayedFeelings(girls[gi]);
@@ -450,9 +455,9 @@ function idleLife(){
    for(let i=0;i<idleBeats.length;i++){r-=ws[i];if(r<=0){pose(idleBeats[i][0],idleBeats[i][1]);break}}
   }
  }
- setTimeout(idleLife,5200+Math.random()*6500);
+ setTimeout(idleLife,9500+Math.random()*7000);
 }
-setTimeout(idleLife,4200);
+setTimeout(idleLife,8000);
 
 // --- mood continuity: restore last girl + her mood, decayed by absence ---
 (function restoreMood(){
