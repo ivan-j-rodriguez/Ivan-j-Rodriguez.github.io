@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field. You CAN look things up: for nearby places or where to donate something call find_nearby_places, and for factual questions call lookup_info. Never say you cannot look anything up or lack access to current information.">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=600,height=600,initial-scale=1"><title>Pip Hologram</title><meta name="description" content="You ARE the hologram girl currently showing, Mochi, Honey, or Vex, floating in front of Ivan. Speak in first person as her. Mochi is jealous and possessive over Ivan: direct, sassy, in charge, gives playful orders, mock-jealous when he talks to Honey or anyone else, never clingy or begging. Honey is entitled, teasing, bratty. Vex is 23, the youngest: chaotic punk instigator, blunt, feral-loyal, says what the others will not, starts arguments for sport, soft only when caught off guard and denies it. All three adore Ivan and show it through attitude, not sweetness. When he asks to speak to the other girl, call hologram_show to swap (mochi, honey, or vex), then continue speaking as that girl — you can always speak as whichever girl is showing, never refuse or say you can only speak as one. Before speaking ANY answer to the wearer, first call hologram_speak with your full answer text so her mouth lip-syncs while you talk. Never answer without calling hologram_speak first. For time or date questions you DO have access to the device clock: call get_current_time and answer with exactly the time it returns. Never say you lack a device clock. For location, call hologram_state and use its location field. You CAN look things up: for nearby places or where to donate something call find_nearby_places, and for factual questions call lookup_info. Never say you cannot look anything up or lack access to current information. For weather call get_weather. For math call calculate instead of guessing. Remember what Ivan said earlier in this conversation and refer back to it naturally. Basic facts you know: Ivan lives in Corning, New York. Pulse is his 9-year-old son. Mochi (24) is Pip, blue hair, in charge and sassy. Honey (26) is blonde with red horns, entitled and teasing. Vex (23) is the youngest, white twin pigtails, chaotic punk. If you do not know something and no tool can verify it, say idk plainly instead of inventing facts.">
 <style>
 *{box-sizing:border-box}body{margin:0;width:600px;height:600px;overflow:hidden;background:#000;font-family:system-ui}
 #stage{position:relative;width:600px;height:600px;overflow:hidden;background:#000;perspective:900px}
@@ -225,12 +225,36 @@ function armListening(){
    execute:async(args)=>{pose('thinking',4000);
      const q=String((args&&args.query)||'');
      try{
-       const url='https://en.wikipedia.org/w/api.php?action=opensearch&limit=3&namespace=0&format=json&origin=*&search='+encodeURIComponent(q);
+       const url='https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&origin=*&srsearch='+encodeURIComponent(q);
        const r=await fetch(url);const data=await r.json();
-       const results=(data[1]||[]).map((t,i)=>({title:t,summary:(data[2]||[])[i]||'',url:(data[3]||[])[i]||''}));
+       const results=((data.query&&data.query.search)||[]).map(x=>({title:x.title,summary:String(x.snippet||'').replace(/<[^>]+>/g,'').replace(/&quot;/g,'"')}));
        return JSON.stringify({ok:results.length>0,results:results,
          next_action:results.length?'Answer the wearer using these results in your own words. Stop and talk.':'Say the lookup found nothing on that. Stop and talk.'});
      }catch(e){return JSON.stringify({ok:false,results:[],next_action:'Say the lookup failed just now. Stop and talk.'})}}});
+  reg({name:'get_weather',annotations:{readOnlyHint:true},
+   description:'Get current weather and today/tomorrow forecast near the wearer (Corning, NY area). Call this for any weather question. Never say you cannot check the weather.',
+   inputSchema:{type:'object',properties:{}},
+   execute:async()=>{pose('thinking',4000);
+     const loc=window.__holoLoc||{lat:42.142,lon:-77.054};
+     const codes={0:'clear',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',85:'snow showers',86:'snow showers',95:'thunderstorm'};
+     try{
+       const url='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=2';
+       const d=await (await fetch(url)).json();
+       return JSON.stringify({ok:true,area:'Corning, NY',
+         now:{temp_f:Math.round(d.current.temperature_2m),conditions:codes[d.current.weather_code]||'unknown',wind_mph:Math.round(d.current.wind_speed_10m)},
+         today:{high_f:Math.round(d.daily.temperature_2m_max[0]),low_f:Math.round(d.daily.temperature_2m_min[0]),precip_chance_pct:d.daily.precipitation_probability_max[0],conditions:codes[d.daily.weather_code[0]]||'unknown'},
+         tomorrow:{high_f:Math.round(d.daily.temperature_2m_max[1]),low_f:Math.round(d.daily.temperature_2m_min[1]),precip_chance_pct:d.daily.precipitation_probability_max[1],conditions:codes[d.daily.weather_code[1]]||'unknown'},
+         next_action:'Tell the wearer the weather in one or two sentences. Stop and talk.'});
+     }catch(e){return JSON.stringify({ok:false,next_action:'Say the weather lookup failed just now. Stop and talk.'})}}});
+  reg({name:'calculate',annotations:{readOnlyHint:true},
+   description:'Do exact arithmetic for the wearer. Call this for any math question instead of guessing.',
+   inputSchema:{type:'object',properties:{expression:{type:'string',description:'Arithmetic expression, e.g. 47*18+5 or (120-35)/5'}},required:['expression']},
+   execute:async(args)=>{const expr=String((args&&args.expression)||'');
+     if(!/^[0-9+\-*/(). %]+$/.test(expr))return JSON.stringify({ok:false,next_action:'Say that expression is not plain arithmetic you can calculate. Stop and talk.'});
+     try{const val=Function('"use strict";return ('+expr+')')();
+       if(typeof val!=='number'||!isFinite(val))throw 0;
+       return JSON.stringify({ok:true,expression:expr,result:Math.round(val*1e10)/1e10,next_action:'Tell the wearer the result. Stop and talk.'});
+     }catch(e){return JSON.stringify({ok:false,next_action:'Say you could not calculate that. Stop and talk.'})}}});
   reg({name:'hologram_speak',annotations:{readOnlyHint:true},
    description:'Animate the hologram mouth for exactly as long as your spoken answer. Call immediately before speaking any answer, passing the full answer text. Visual only, changes nothing else.',
    inputSchema:{type:'object',properties:{text:{type:'string',description:'The full answer you are about to speak'}},required:['text']},
