@@ -173,8 +173,11 @@ function saveDone(){
 var done = loadDone();
 
 // Storage self-test: proves whether this device/webview keeps saved checks.
-(function(){
+// Re-reads storage live on every render, so the count reflects saves NOW,
+// not just what was there when the page loaded.
+function updateDiag(){
   var el = document.getElementById('diagLine');
+  if(!el) return;
   var ok = false;
   try {
     localStorage.setItem('__cl_test','1');
@@ -187,9 +190,9 @@ var done = loadDone();
     if(raw){ saved = JSON.parse(raw).filter(Boolean).length; }
   } catch(e){}
   el.textContent = ok
-    ? 'List v3 \u2022 storage works \u2022 saved checks found: ' + saved
-    : 'List v3 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
-})();
+    ? 'List v3.1 \u2022 storage works \u2022 checks in storage right now: ' + saved
+    : 'List v3.1 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+}
 
 var listEl = document.getElementById('list');
 var leftNum = document.getElementById('leftNum');
@@ -265,6 +268,7 @@ function updateCounts(){
   pctMeta.textContent = pct + '%';
 
   sinceCount.textContent = doneCount + (doneCount===1 ? ' checked off' : ' checked off');
+  updateDiag();
 
   var due = doneCount >= 3 || (total>0 && doneCount===total);
   if(due){
