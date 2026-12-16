@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Chore List</title>
+<style>
+  :root{
+    --bg:#000000;
+    --surface:#16181c;
+    --surface-done:#0f1f14;
+    --border:#2a2e35;
+    --text:#ffffff;
+    --muted:#a7adb8;
+    --green:#22c55e;
+    --green-bright:#4ade80;
+    --teal:#14b8a6;
+    --header-bg:#0b0d10;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
+  body{
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px 32px}
+
+  /* Header */
+  header{
+    background:var(--header-bg);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:20px 20px 18px;
+    margin-bottom:14px;
+  }
+  .kicker{
+    font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;
+  }
+  .big-count{
+    display:flex;align-items:baseline;gap:12px;margin-top:6px;flex-wrap:wrap;
+  }
+  .big-num{font-size:64px;line-height:1;font-weight:900;letter-spacing:-0.03em}
+  .big-label{font-size:26px;line-height:1.1;font-weight:800}
+  .sub{margin-top:6px;color:var(--muted);font-size:15px;line-height:1.4;font-weight:600}
+  .bar{height:14px;background:#23262c;border-radius:999px;overflow:hidden;margin-top:16px;border:1px solid #2f333b}
+  .bar-fill{height:100%;background:linear-gradient(90deg, var(--teal), var(--green));width:0%;transition:width .25s ease;border-radius:999px}
+  .bar-meta{display:flex;justify-content:space-between;margin-top:8px;font-size:14px;color:var(--muted);font-weight:700}
+
+  /* Status / verification */
+  .status{
+    border-radius:16px;padding:16px 18px;margin-bottom:14px;
+    background:#101216;border:1px solid var(--border);
+    font-size:17px;line-height:1.35;font-weight:700;
+  }
+  .status strong{color:#fff}
+  .status .count{color:var(--green-bright)}
+  .verify-due{
+    display:none;
+    background:#052e16;border:2px solid var(--green);
+    border-radius:18px;padding:20px 18px;margin-bottom:14px;text-align:center;
+  }
+  .verify-due.show{display:block}
+  .verify-due .v-title{font-size:28px;line-height:1.1;font-weight:900}
+  .verify-due .v-sub{margin-top:6px;font-size:17px;line-height:1.3;color:#bbf7d0;font-weight:700}
+
+  /* List */
+  .list{display:flex;flex-direction:column;gap:12px}
+  .chore{
+    width:100%;text-align:left;
+    background:var(--surface);border:2px solid var(--border);border-radius:20px;
+    padding:18px 16px 18px 14px;
+    display:flex;gap:14px;align-items:flex-start;
+    cursor:pointer;color:var(--text);
+    min-height:96px;
+  }
+  .chore:active{transform:scale(.995)}
+  .box{
+    flex:0 0 44px;width:44px;height:44px;border-radius:12px;
+    border:3px solid #4b5563;background:#0b0d10;
+    display:grid;place-items:center;margin-top:2px;
+    font-size:28px;line-height:1;color:transparent;font-weight:900;
+  }
+  .chore.done{background:var(--surface-done);border-color:#14532d}
+  .chore.done .box{background:var(--green);border-color:var(--green);color:#fff}
+  .chore-main{flex:1;min-width:0}
+  .room{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:900;margin-bottom:6px}
+  .chore.done .room{color:var(--green-bright)}
+  .text{font-size:23px;line-height:1.25;font-weight:750;letter-spacing:-0.01em}
+  .chore.done .text{text-decoration:line-through;text-decoration-thickness:3px;color:#9ca3af}
+  .num{font-size:13px;color:var(--muted);font-weight:800;margin-top:8px}
+
+  .footer{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .verified{font-size:13px;color:var(--muted);line-height:1.4;font-weight:600}
+  .reset{
+    min-height:48px;padding:12px 18px;border-radius:999px;border:1px solid var(--border);
+    background:#111318;color:#fff;font-size:16px;font-weight:800;cursor:pointer;
+  }
+  @media (min-width:640px){
+    .wrap{padding:24px 20px 40px}
+    .text{font-size:26px}
+    .big-num{font-size:76px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bar-fill{transition:none}
+    .chore:active{transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Chore List &bull; Today</div>
+    <div class="big-count">
+      <div class="big-num" id="leftNum">6</div>
+      <div class="big-label" id="leftLabel">left to do</div>
+    </div>
+    <div class="sub">Tap a chore when it's done. Big text for your glasses.</div>
+    <div class="bar" aria-hidden="true"><div class="bar-fill" id="barFill"></div></div>
+    <div class="bar-meta"><span id="doneMeta">0 of 6 done</span><span id="pctMeta">0%</span></div>
+  </header>
+
+  <div class="verify-due" id="verifyDue" role="status" aria-live="polite">
+    <div class="v-title">Verification due — Chako will check your work</div>
+    <div class="v-sub" id="verifySub">Nice work. Keep going or let Chako verify.</div>
+  </div>
+
+  <div class="status" id="statusLine" aria-live="polite">
+    <span class="count" id="sinceCount">0 checked off</span> since last verification
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="footer">
+    <div class="verified">Verified by camera check<br>Dec 16, 2026 &bull; ~10:30 AM EST</div>
+    <button class="reset" id="resetBtn" type="button">Reset checks</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CHORE DATA — swap this list after each camera check
+// Keep order = priority order. One object per chore.
+// ============================================================
+var CHORES = [
+  { room: "Kitchen", text: "Take out the black garbage bag sitting on the kitchen floor by the fridge." },
+  { room: "Kitchen", text: "Dishes: wash / load the white bowl and dark pan at the sink; clear the food package and small items off the counter." },
+  { room: "Kitchen", text: "Clear off the kitchen table — papers, plate / tray, candle cups, camera items." },
+  { room: "Living Room / Laundry", text: "Both white hampers next to the TV have laundry in them — a load is waiting." },
+  { room: "Bedroom", text: "Make the bed — dark blanket is rumpled / bunched, sheets exposed." },
+  { room: "Living Room · Minor", text: "Pick up the two small items on the carpet and the box beside the TV stand." }
+];
+// ============================================================
+
+var done = CHORES.map(function(){ return false; });
+
+var listEl = document.getElementById('list');
+var leftNum = document.getElementById('leftNum');
+var leftLabel = document.getElementById('leftLabel');
+var barFill = document.getElementById('barFill');
+var doneMeta = document.getElementById('doneMeta');
+var pctMeta = document.getElementById('pctMeta');
+var sinceCount = document.getElementById('sinceCount');
+var verifyDue = document.getElementById('verifyDue');
+var verifySub = document.getElementById('verifySub');
+
+function render(){
+  listEl.innerHTML = '';
+  CHORES.forEach(function(chore, i){
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chore' + (done[i] ? ' done' : '');
+    btn.setAttribute('aria-pressed', done[i] ? 'true' : 'false');
+    btn.setAttribute('aria-label', (done[i] ? 'Done: ' : 'To do: ') + chore.room + ' — ' + chore.text);
+
+    var box = document.createElement('span');
+    box.className = 'box';
+    box.textContent = '✓';
+    box.setAttribute('aria-hidden','true');
+
+    var main = document.createElement('span');
+    main.className = 'chore-main';
+
+    var room = document.createElement('span');
+    room.className = 'room';
+    room.style.display = 'block';
+    room.textContent = chore.room;
+
+    var txt = document.createElement('span');
+    txt.className = 'text';
+    txt.style.display = 'block';
+    txt.textContent = chore.text;
+
+    var num = document.createElement('span');
+    num.className = 'num';
+    num.style.display = 'block';
+    num.textContent = (i+1) + ' of ' + CHORES.length + (done[i] ? '  •  DONE' : '');
+
+    main.appendChild(room);
+    main.appendChild(txt);
+    main.appendChild(num);
+    btn.appendChild(box);
+    btn.appendChild(main);
+
+    btn.addEventListener('click', function(){
+      done[i] = !done[i];
+      update();
+    });
+
+    listEl.appendChild(btn);
+  });
+  updateCounts();
+}
+
+function updateCounts(){
+  var total = CHORES.length;
+  var doneCount = done.filter(Boolean).length;
+  var left = total - doneCount;
+  var pct = total ? Math.round((doneCount/total)*100) : 0;
+
+  leftNum.textContent = String(left);
+  leftLabel.textContent = left === 0 ? 'all done 🎉' : (left === 1 ? 'left to do' : 'left to do');
+  if(left===0) leftNum.textContent = '0';
+
+  barFill.style.width = pct + '%';
+  doneMeta.textContent = doneCount + ' of ' + total + ' done';
+  pctMeta.textContent = pct + '%';
+
+  sinceCount.textContent = doneCount + (doneCount===1 ? ' checked off' : ' checked off');
+
+  var due = doneCount >= 3 || (total>0 && doneCount===total);
+  if(due){
+    verifyDue.classList.add('show');
+    if(doneCount===total){
+      verifySub.textContent = 'All 6 done. Chako will check your work now.';
+    } else {
+      verifySub.textContent = doneCount + ' done — verification is due. Chako will check your work.';
+    }
+  } else {
+    verifyDue.classList.remove('show');
+  }
+}
+
+function update(){ render(); }
+
+document.getElementById('resetBtn').addEventListener('click', function(){
+  done = CHORES.map(function(){ return false; });
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
