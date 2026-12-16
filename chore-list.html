@@ -128,10 +128,10 @@
   </div>
 
   <div class="status" id="statusLine" aria-live="polite">
-    <span class="count" id="sinceCount">0 checked off</span> since last verification
+    <span class="count" id="sinceCount">0 checked off</span> so far &bull; verification due at 3, or when the list is finished
   </div>
 
-  <div class="status" id="diagLine" style="opacity:.75">List v3 &bull; checking storage&hellip;</div>
+  <div class="status" id="diagLine" style="opacity:.75">List v3.3 &bull; checking storage&hellip;</div>
 
   <div class="list" id="list"></div>
 
@@ -157,17 +157,50 @@ var CHORES = [
 // ============================================================
 
 // Check-offs persist across close/reopen (saved on this device).
-var STORE_KEY = 'choreListDone-2026-12-16-am-v2';
-function loadDone(){
+// The storage key is derived from the chore list itself: when Chako swaps
+// in a new list after a camera check, the key changes and the new list
+// starts fresh — old check-offs can never land on the wrong chores.
+function listHash(){
+  var h = 0, s = CHORES.map(function(c){ return c.room + '|' + c.text; }).join('||');
+  for (var i = 0; i < s.length; i++){ h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+  return (h >>> 0).toString(36);
+}
+var STORE_KEY = 'choreListDone-v3-' + listHash();
+var LEGACY_KEY = 'choreListDone-2026-12-16-am-v2'; // pre-v3.3 key, adopted once if found
+var COOKIE_NAME = 'choreListDoneV3';
+
+function readStored(){
+  // Returns the stored done-array, or null. localStorage first, cookie second
+  // (some webviews keep one but not the other — belt and suspenders).
   try {
     var raw = localStorage.getItem(STORE_KEY);
-    if(!raw) return CHORES.map(function(){ return false; });
-    var arr = JSON.parse(raw);
-    return CHORES.map(function(_, i){ return !!arr[i]; });
-  } catch(e){ return CHORES.map(function(){ return false; }); }
+    if (raw == null && LEGACY_KEY) { raw = localStorage.getItem(LEGACY_KEY); }
+    if (raw != null) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr;
+    }
+  } catch(e){}
+  try {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
+    if (m) {
+      var carr = JSON.parse(decodeURIComponent(m[1]));
+      if (Array.isArray(carr)) return carr;
+    }
+  } catch(e){}
+  return null;
+}
+function loadDone(){
+  var arr = readStored();
+  if (!arr) return CHORES.map(function(){ return false; });
+  return CHORES.map(function(_, i){ return !!arr[i]; });
 }
 function saveDone(){
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(done)); } catch(e){}
+  var raw = JSON.stringify(done);
+  try { localStorage.setItem(STORE_KEY, raw); } catch(e){}
+  try {
+    var exp = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
+    document.cookie = COOKIE_NAME + '=' + encodeURIComponent(raw) + '; expires=' + exp + '; path=/; SameSite=Lax';
+  } catch(e){}
 }
 var done = loadDone();
 
@@ -183,15 +216,21 @@ function updateDiag(){
     ok = localStorage.getItem('__cl_test') === '1';
     localStorage.removeItem('__cl_test');
   } catch(e){ ok = false; }
-  var saved = 0;
-  try {
-    var raw = localStorage.getItem(STORE_KEY);
-    if(raw){ saved = JSON.parse(raw).filter(Boolean).length; }
-  } catch(e){}
+  if (!ok) {
+    try {
+      document.cookie = '__cl_test=1; path=/; SameSite=Lax';
+      ok = document.cookie.indexOf('__cl_test=1') !== -1;
+      document.cookie = '__cl_test=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    } catch(e){ ok = false; }
+  }
+  var stored = readStored();
+  var saved = stored ? stored.filter(Boolean).length : 0;
   el.textContent = ok
-    ? 'List v3.2 \u2022 storage works \u2022 checks in storage right now: ' + saved
-    : 'List v3.2 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+    ? 'List v3.3 \u2022 storage works \u2022 checks in storage right now: ' + saved
+    : 'List v3.3 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
 }
+
+var lastToggle = CHORES.map(function(){ return 0; });
 
 var listEl = document.getElementById('list');
 var leftNum = document.getElementById('leftNum');
@@ -242,6 +281,12 @@ function render(){
     btn.appendChild(main);
 
     btn.addEventListener('click', function(){
+      // Ghost-click / double-fire guard: some webviews (and band taps) can
+      // deliver two clicks for one tap. Without this, one tap toggles a
+      // chore on and straight back off — it looks like checks don't stick.
+      var now = Date.now();
+      if (lastToggle[i] && now - lastToggle[i] < 300) return;
+      lastToggle[i] = now;
       done[i] = !done[i];
       saveDone();
       update();
@@ -259,8 +304,7 @@ function updateCounts(){
   var pct = total ? Math.round((doneCount/total)*100) : 0;
 
   leftNum.textContent = String(left);
-  leftLabel.textContent = left === 0 ? 'all done 🎉' : (left === 1 ? 'left to do' : 'left to do');
-  if(left===0) leftNum.textContent = '0';
+  leftLabel.textContent = left === 0 ? 'all done 🎉' : 'left to do';
 
   barFill.style.width = pct + '%';
   doneMeta.textContent = doneCount + ' of ' + total + ' done';
@@ -273,7 +317,7 @@ function updateCounts(){
   if(due){
     verifyDue.classList.add('show');
     if(doneCount===total){
-      verifySub.textContent = 'All 6 done. Chako will check your work now.';
+      verifySub.textContent = 'All ' + total + ' done. Chako will check your work now.';
     } else {
       verifySub.textContent = doneCount + ' done — verification is due. Chako will check your work.';
     }
@@ -286,6 +330,7 @@ function update(){ render(); }
 
 document.getElementById('resetBtn').addEventListener('click', function(){
   done = CHORES.map(function(){ return false; });
+  lastToggle = CHORES.map(function(){ return 0; });
   saveDone();
   render();
 });
