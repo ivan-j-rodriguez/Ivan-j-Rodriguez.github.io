@@ -150,11 +150,24 @@ var CHORES = [
   { room: "Kitchen", text: "Clear off the kitchen table — papers, plate / tray, candle cups, camera items." },
   { room: "Living Room / Laundry", text: "Both white hampers next to the TV have laundry in them — a load is waiting." },
   { room: "Bedroom", text: "Make the bed — dark blanket is rumpled / bunched, sheets exposed." },
-  { room: "Living Room · Minor", text: "Pick up the two small items on the carpet and the box beside the TV stand." }
+  { room: "Living Room · Minor", text: "Pick up the two small items on the carpet." }
 ];
 // ============================================================
 
-var done = CHORES.map(function(){ return false; });
+// Check-offs persist across close/reopen (saved on this device).
+var STORE_KEY = 'choreListDone-2026-12-16-am-v2';
+function loadDone(){
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return CHORES.map(function(){ return false; });
+    var arr = JSON.parse(raw);
+    return CHORES.map(function(_, i){ return !!arr[i]; });
+  } catch(e){ return CHORES.map(function(){ return false; }); }
+}
+function saveDone(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(done)); } catch(e){}
+}
+var done = loadDone();
 
 var listEl = document.getElementById('list');
 var leftNum = document.getElementById('leftNum');
@@ -206,6 +219,7 @@ function render(){
 
     btn.addEventListener('click', function(){
       done[i] = !done[i];
+      saveDone();
       update();
     });
 
@@ -247,6 +261,7 @@ function update(){ render(); }
 
 document.getElementById('resetBtn').addEventListener('click', function(){
   done = CHORES.map(function(){ return false; });
+  saveDone();
   render();
 });
 
