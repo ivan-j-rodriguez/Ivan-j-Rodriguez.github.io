@@ -114,12 +114,12 @@
   <header>
     <div class="kicker">Chore List &bull; Today</div>
     <div class="big-count">
-      <div class="big-num" id="leftNum">6</div>
+      <div class="big-num" id="leftNum">2</div>
       <div class="big-label" id="leftLabel">left to do</div>
     </div>
     <div class="sub">Tap a chore when it's done. Big text for your glasses.</div>
     <div class="bar" aria-hidden="true"><div class="bar-fill" id="barFill"></div></div>
-    <div class="bar-meta"><span id="doneMeta">0 of 6 done</span><span id="pctMeta">0%</span></div>
+    <div class="bar-meta"><span id="doneMeta">0 of 2 done</span><span id="pctMeta">0%</span></div>
   </header>
 
   <div class="verify-due" id="verifyDue" role="status" aria-live="polite">
@@ -131,12 +131,12 @@
     <span class="count" id="sinceCount">0 checked off</span> so far &bull; verification due at 3, or when the list is finished
   </div>
 
-  <div class="status" id="diagLine" style="opacity:.75">List v3.3 &bull; checking storage&hellip;</div>
+  <div class="status" id="diagLine" style="opacity:.75">List v3.4 &bull; checking storage&hellip;</div>
 
   <div class="list" id="list"></div>
 
   <div class="footer">
-    <div class="verified">Verified by camera check<br>Dec 16, 2026 &bull; ~10:30 AM EST</div>
+    <div class="verified">Verified by camera check<br>Dec 16, 2026 &bull; ~11:40 AM EST</div>
     <button class="reset" id="resetBtn" type="button">Reset checks</button>
   </div>
 </div>
@@ -147,12 +147,8 @@
 // Keep order = priority order. One object per chore.
 // ============================================================
 var CHORES = [
-  { room: "Kitchen", text: "Take out the black garbage bag sitting on the kitchen floor by the fridge." },
-  { room: "Kitchen", text: "Dishes: wash / load the white bowl and dark pan at the sink; clear the food package and small items off the counter." },
-  { room: "Kitchen", text: "Clear off the kitchen table — papers, plate / tray, candle cups, camera items." },
-  { room: "Living Room / Laundry", text: "Both white hampers next to the TV have laundry in them — a load is waiting." },
-  { room: "Bedroom", text: "Make the bed — dark blanket is rumpled / bunched, sheets exposed." },
-  { room: "Living Room · Minor", text: "Pick up the two small items on the carpet." }
+  { room: "Kitchen", text: "Clear off the kitchen table — papers, candle cups, camera items." },
+  { room: "Living Room · Laundry", text: "Laundry — PROVE IT: both white hampers are gone from by the TV, but no camera proof a wash ran. Show me the proof." }
 ];
 // ============================================================
 
@@ -226,8 +222,8 @@ function updateDiag(){
   var stored = readStored();
   var saved = stored ? stored.filter(Boolean).length : 0;
   el.textContent = ok
-    ? 'List v3.3 \u2022 storage works \u2022 checks in storage right now: ' + saved
-    : 'List v3.3 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+    ? 'List v3.4 \u2022 storage works \u2022 checks in storage right now: ' + saved
+    : 'List v3.4 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
 }
 
 var lastToggle = CHORES.map(function(){ return 0; });
