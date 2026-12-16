@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>Chore List</title>
 <style>
@@ -131,6 +132,8 @@
     <span class="count" id="sinceCount">0 checked off</span> since last verification
   </div>
 
+  <div class="status" id="diagLine" style="opacity:.75">List v3 &bull; checking storage&hellip;</div>
+
   <div class="list" id="list"></div>
 
   <div class="footer">
@@ -168,6 +171,25 @@ function saveDone(){
   try { localStorage.setItem(STORE_KEY, JSON.stringify(done)); } catch(e){}
 }
 var done = loadDone();
+
+// Storage self-test: proves whether this device/webview keeps saved checks.
+(function(){
+  var el = document.getElementById('diagLine');
+  var ok = false;
+  try {
+    localStorage.setItem('__cl_test','1');
+    ok = localStorage.getItem('__cl_test') === '1';
+    localStorage.removeItem('__cl_test');
+  } catch(e){ ok = false; }
+  var saved = 0;
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if(raw){ saved = JSON.parse(raw).filter(Boolean).length; }
+  } catch(e){}
+  el.textContent = ok
+    ? 'List v3 \u2022 storage works \u2022 saved checks found: ' + saved
+    : 'List v3 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+})();
 
 var listEl = document.getElementById('list');
 var leftNum = document.getElementById('leftNum');
