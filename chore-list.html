@@ -114,7 +114,7 @@
   <header>
     <div class="kicker">Chore List &bull; Today</div>
     <div class="big-count">
-      <div class="big-num" id="leftNum">2</div>
+      <div class="big-num" id="leftNum">1</div>
       <div class="big-label" id="leftLabel">left to do</div>
     </div>
     <div class="sub">Tap a chore when it's done. Big text for your glasses.</div>
@@ -131,7 +131,7 @@
     <span class="count" id="sinceCount">0 checked off</span> so far &bull; verification due at 3, or when the list is finished
   </div>
 
-  <div class="status" id="diagLine" style="opacity:.75">List v3.4 &bull; checking storage&hellip;</div>
+  <div class="status" id="diagLine" style="opacity:.75">List v3.5 &bull; checking storage&hellip;</div>
 
   <div class="list" id="list"></div>
 
@@ -147,7 +147,6 @@
 // Keep order = priority order. One object per chore.
 // ============================================================
 var CHORES = [
-  { room: "Kitchen", text: "Clear off the kitchen table — papers, candle cups, camera items." },
   { room: "Living Room · Laundry", text: "Laundry — PROVE IT: both white hampers are gone from by the TV, but no camera proof a wash ran. Show me the proof." }
 ];
 // ============================================================
@@ -222,8 +221,8 @@ function updateDiag(){
   var stored = readStored();
   var saved = stored ? stored.filter(Boolean).length : 0;
   el.textContent = ok
-    ? 'List v3.4 \u2022 storage works \u2022 checks in storage right now: ' + saved
-    : 'List v3.4 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+    ? 'List v3.5 \u2022 storage works \u2022 checks in storage right now: ' + saved
+    : 'List v3.5 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
 }
 
 var lastToggle = CHORES.map(function(){ return 0; });
