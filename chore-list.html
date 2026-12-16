@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>Chore List</title>
 <style>
@@ -190,8 +189,8 @@ function updateDiag(){
     if(raw){ saved = JSON.parse(raw).filter(Boolean).length; }
   } catch(e){}
   el.textContent = ok
-    ? 'List v3.1 \u2022 storage works \u2022 checks in storage right now: ' + saved
-    : 'List v3.1 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
+    ? 'List v3.2 \u2022 storage works \u2022 checks in storage right now: ' + saved
+    : 'List v3.2 \u2022 STORAGE BLOCKED on this device \u2022 checks cannot save here';
 }
 
 var listEl = document.getElementById('list');
